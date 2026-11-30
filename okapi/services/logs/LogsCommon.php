@@ -95,7 +95,7 @@ class LogsCommon
                     "This cache requires a password. You didn't provide one!"
                 ));
             }
-            if (strtolower($supplied_password) != strtolower($valid_password)) {
+            if (mb_strtolower($supplied_password, 'UTF-8') !== mb_strtolower($valid_password, 'UTF-8')) {
                 throw new CannotPublishException(_("Invalid password!"));
             }
         }
