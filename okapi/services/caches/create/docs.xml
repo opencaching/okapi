@@ -7,9 +7,10 @@
         website's "hide a cache" form, including its choices for publishing
         (<b>publish</b>), its date rules and its refusal of a second active
         cache at the same coordinates.</p>
-        <p>A geocache that is not published yet can't be read through OKAPI
-        (like any unpublished geocache); <b>cache_code</b> and <b>url</b> point
-        to it on the website.</p>
+        <p>A geocache that is not published yet can be read through OKAPI only by
+        its owner (status <b>Unpublished</b>, see
+        <a href="%OKAPI:methodref:services/caches/geocache%">services/caches/geocache</a>);
+        <b>cache_code</b> and <b>url</b> point to it on the website.</p>
         <p>This method is only available on installations that support cache editing.
         Check the <b>has_cache_editing</b> field in
         <a href="%OKAPI:methodargref:services/apisrv/installation%">services/apisrv/installation</a>
@@ -77,8 +78,8 @@
             publishes it later on the website.</li>
         </ul>
         <p>Every cache type can be sent with any of these choices. An unpublished
-        geocache is not visible through OKAPI, not even to its owner, but its owner
-        can still change it with services/caches/update.</p>
+        geocache is visible through OKAPI only to its owner (status
+        <b>Unpublished</b>), who can still change it with services/caches/update.</p>
     </opt>
     <opt name='activate_on'>
         <p>With <b>publish</b>=<b>later</b> (and then mandatory): the day of

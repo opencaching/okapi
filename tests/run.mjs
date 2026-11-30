@@ -302,14 +302,19 @@ if (write) {
         description: 'Finished on the website.',
       }, `caches/create ${type}`);
       assert(j.cache_code, `${type}: no cache_code: ${JSON.stringify(j)}`);
-      const r = await api.request('services/caches/geocache', { cache_code: j.cache_code, fields: 'code' }, { auth: 'hmac' });
-      assert(r.status === 400, `${type}: unpublished cache visible through geocache (HTTP ${r.status})`);
+      // only the owner sees it
+      const anon = await api.request('services/caches/geocache', { cache_code: j.cache_code, fields: 'code' }, { auth: 'key' });
+      assert(anon.status === 400, `${type}: unpublished cache visible without the owner's token (HTTP ${anon.status})`);
       const u = okJson(await api.request('services/caches/update', { cache_code: j.cache_code, terrain: '2' },
         { auth: 'hmac', method: 'POST' }), `caches/update unpublished ${type}`);
       assert(u.changed.join() === 'terrain', `${type}: changed is ${u.changed}`);
+      const own = okJson(await api.request('services/caches/geocache',
+        { cache_code: j.cache_code, fields: 'code|status|terrain|owner' }, { auth: 'hmac' }), `geocache unpublished ${type} as owner`);
+      assert(own.status === 'Unpublished', `${type}: owner sees status '${own.status}'`);
+      assert(Number(own.terrain) === 2 && own.owner.uuid === ctx.user?.uuid, `${type}: owner reads ${JSON.stringify(own)}`);
       codes.push(j.cache_code);
     }
-    return `${codes.join(', ')}; not visible through geocache, update works`;
+    return `${codes.join(', ')}; only the owner reads them (status Unpublished), update works`;
   });
 
   await check('write: caches/update', async () => {
