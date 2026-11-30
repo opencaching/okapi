@@ -23,6 +23,26 @@
 
     -->
     <changes>
+        <change commit="b1c0ed77" version="2034" time="2026-11-30T09:11:00+0100" type="enhancement">
+            Geocache lists (OCDE): the new methods
+            <a href="services/lists/query.html">services/lists/query</a>,
+            <a href="services/lists/create.html">services/lists/create</a>,
+            <a href="services/lists/update.html">services/lists/update</a>,
+            <a href="services/lists/delete.html">services/lists/delete</a>,
+            <a href="services/lists/get_caches.html">services/lists/get_caches</a>,
+            <a href="services/lists/add_caches.html">services/lists/add_caches</a> and
+            <a href="services/lists/remove_caches.html">services/lists/remove_caches</a>
+            manage the user's cache lists by the website's rules.
+            <a href="services/apisrv/installation.html">services/apisrv/installation</a>
+            reports <i>has_lists</i>.
+        </change>
+        <change commit="1e7755dd" version="2033" time="2026-11-26T13:11:16+0100" type="bugfix">
+            <a href="services/logs/logs.html">services/logs/logs</a> and
+            <a href="services/logs/entries.html">services/logs/entries</a> no longer
+            answer HTTP 500 when <i>user_fields</i> asks for more than the basic
+            fields (e.g. <i>caches_found</i>) and no log is found (a cache without
+            logs, unknown log UUIDs or an empty list).
+        </change>
         <change commit="5e63627f" version="2029" time="2026-11-16T09:11:53+0100" type="enhancement">
             Owners can read their own unpublished caches:
             <a href="services/caches/geocache.html">services/caches/geocache</a> and
