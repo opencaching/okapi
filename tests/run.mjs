@@ -314,7 +314,25 @@ if (write) {
       assert(Number(own.terrain) === 2 && own.owner.uuid === ctx.user?.uuid, `${type}: owner reads ${JSON.stringify(own)}`);
       codes.push(j.cache_code);
     }
-    return `${codes.join(', ')}; only the owner reads them (status Unpublished), update works`;
+    // a status log would publish it past the website's rules: refused
+    const st = okJson(await api.request('services/logs/submit', { cache_code: codes[0], logtype: 'Ready to search', comment: '' },
+      { auth: 'hmac', method: 'POST' }), 'logs/submit status log on an unpublished cache');
+    assert(st.success === false, `status log accepted: ${JSON.stringify(st)}`);
+    // search lists them only when asked for (status=Unpublished), and only to the owner
+    const search = (status, auth = 'hmac') => api.request('services/caches/search/all',
+      { owner_uuid: ctx.user.uuid, status, limit: '500' }, { auth });
+    const plain = okJson(await search('Available|Temporarily unavailable|Archived'), 'search/all without Unpublished');
+    assert(!codes.some(c => plain.results.includes(c)), 'unpublished cache listed without status=Unpublished');
+    const own = okJson(await search('Unpublished'), 'search/all status=Unpublished');
+    assert(codes.every(c => own.results.includes(c)), `status=Unpublished misses some of ${codes}: ${own.results}`);
+    const mixed = okJson(await search('Available|Unpublished'), 'search/all status=Available|Unpublished');
+    assert(codes.every(c => mixed.results.includes(c)), 'Available|Unpublished misses the unpublished caches');
+    const anonSearch = await search('Unpublished', 'key');
+    assert(anonSearch.status === 400, `status=Unpublished without a token: HTTP ${anonSearch.status}, expected 400`);
+    const others = okJson(await api.request('services/caches/search/all', { owner_uuid: '-' + ctx.user.uuid, status: 'Unpublished', limit: '500' },
+      { auth: 'hmac' }), 'search/all status=Unpublished, other owners');
+    assert(others.results.length === 0, `status=Unpublished returns caches of other users: ${others.results}`);
+    return `${codes.join(', ')}; only the owner reads them (status Unpublished), update works, status log refused, searchable with status=Unpublished by the owner only`;
   });
 
   await check('write: caches/update', async () => {
