@@ -26,8 +26,8 @@ function loadTarget(name) {
     }
     return t;
   }
-  const { baseUrl, consumerKey, consumerSecret, accessToken, tokenSecret, allowWrite, writeCache } = config;
-  return { baseUrl, consumerKey, consumerSecret, accessToken, tokenSecret, allowWrite, writeCache };
+  const { baseUrl, consumerKey, consumerSecret, accessToken, tokenSecret, allowWrite, writeLocation, writeCache } = config;
+  return { baseUrl, consumerKey, consumerSecret, accessToken, tokenSecret, allowWrite, writeLocation, writeCache };
 }
 
 const targetName = opt('target');
@@ -260,18 +260,143 @@ await check('level 3: own unpublished caches (status=Unpublished)', async () => 
 });
 
 // --- writing level (--write) ------------------------------------------------
-// Works on the target's writeCache, an existing cache that is never changed itself:
-// only per-user data is written to it (own coordinates, a personal note, a list, draft
-// logs, one Comment log), and all of it is removed again.
+// Works on its own test cache, created first and archived last, so it touches no one
+// else's data. Everything it creates is removed again, except the archived test cache.
+// Installations without cache editing (has_cache_editing false, e.g. OCPL) use the target's writeCache instead: an
+// existing cache, which is never updated or archived; only per-user data is written.
 
 if (write) {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
-  const w = { code: target.writeCache };  // state of the writing level
+  // Shifted a little per run: create refuses a second active cache at the same coordinates.
+  const [lat, lon] = (target.writeLocation ?? '52.327366|9.543').split('|')
+    .map((v, i) => (Number(v) + (i ? (Date.now() % 997) * 1e-6 : 0)).toFixed(6));
+  const w = {};  // state of the writing level
   const post = async (path, params, what) =>
     okJson(await api.request(path, params, { auth: 'hmac', method: 'POST' }), what);
   const read = async fields =>
     okJson(await api.request('services/caches/geocache', { cache_code: w.code, fields }, { auth: 'hmac' }), 'geocache');
-  const needCache = () => { needToken(); if (!w.code) skip('target has no writeCache'); };
+  const needCache = () => { needToken(); if (!w.code) skip('no test cache'); };
+
+  await check('write: caches/create', async () => {
+    needToken();
+    if (!ctx.installation?.has_cache_editing) {
+      if (target.writeCache) { w.code = target.writeCache; w.foreign = true; }
+      skip(`installation has no has_cache_editing${w.foreign ? `; using writeCache ${w.code}` : ''}`);
+    }
+    const params = {
+      cache_name: `okapi-test ${stamp}`, cache_type: 'Traditional', latitude: lat, longitude: lon,
+      difficulty: '1.5', terrain: '1.5', size2: 'micro', country: 'DE',
+      short_description: 'Created by the OKAPI test suite; archived again at the end of the run.',
+      description: 'Plain text <b>not bold</b>\nsecond line', hint2: 'under the <stone>',
+      alt_wpts: JSON.stringify([
+        { location: `${lat}|${lon}`, type: 'parking', description: 'parking' },
+        { location: `${lat}|${lon}`, type: 'poi', description: 'viewpoint' },
+        { location: `${lat}|${lon}`, type: 'stage', description: 'stage 1' },
+        { location: `${lat}|${lon}`, type: 'final', description: 'final, public on purpose' },
+      ]),
+    };
+    const j = await post('services/caches/create', params, 'caches/create');
+    assert(j.cache_code, `no cache_code: ${JSON.stringify(j)}`);
+    w.code = j.cache_code;
+    assert(j.url?.endsWith(`viewcache.php?wp=${w.code}`), `url is ${j.url}`);
+    const c = await read('code|name|status|owner|size2|description|hint2|alt_wpts');
+    assert(c.owner.uuid === ctx.user?.uuid, 'test cache is not owned by the test user');
+    assert(c.size2 === 'micro', `size2 is ${c.size2}`);
+    assert(!c.description.includes('<b>'), `plain-text description not escaped: ${c.description}`);
+    assert(c.hint2 === 'under the <stone>', `hint2 is ${JSON.stringify(c.hint2)}`);
+    assert(c.alt_wpts.map(x => x.type).join() === 'parking,poi,stage,final', `alt_wpts are ${c.alt_wpts.map(x => x.type)}`);
+    // Refused as on the website; none of these creates a cache.
+    const day = n => new Date(Date.now() + n * 86400e3).toISOString().slice(0, 10);
+    for (const [what, extra] of [
+      ['difficulty 1.3', { difficulty: '1.3' }],
+      ['same coordinates as an active cache', {}],
+      ['hidden after publishing', { date_hidden: day(1), latitude: '52.4' }],
+      ['an unknown cache type', { cache_type: 'Bonus', latitude: '52.4' }],
+      ['an unknown waypoint type', { latitude: '52.4', alt_wpts: JSON.stringify([{ location: '52.4|9.5', type: 'treasure' }]) }],
+      ['publish=later without a date', { publish: 'later', latitude: '52.4' }],
+      ['unknown publish choice', { publish: 'soon', latitude: '52.4' }],
+    ]) {
+      const r = await api.request('services/caches/create', { ...params, ...extra }, { auth: 'hmac', method: 'POST' });
+      assert(r.status === 400, `${what}: HTTP ${r.status}, expected 400`);
+    }
+    return `${w.code} (${c.status}), description escaped, 4 waypoints; 7 rules refused`;
+  });
+
+  // Listings sent unpublished, to be finished on the website: any cache type.
+  // Unpublished caches can't be archived through OKAPI, so each run leaves these behind.
+  await check('write: caches/create, not published (Traditional, Multi, Quiz)', async () => {
+    needToken();
+    if (!ctx.installation?.has_cache_editing) skip('installation has no has_cache_editing');
+    const codes = [];
+    for (const [i, type] of ['Traditional', 'Multi', 'Quiz'].entries()) {
+      const j = await post('services/caches/create', {
+        cache_name: `okapi-test ${stamp} ${type} unpublished`, cache_type: type,
+        latitude: lat, longitude: (Number(lon) + 0.001 * (i + 1)).toFixed(6),
+        difficulty: '3', terrain: '1.5', size2: 'small', country: 'DE', publish: 'notnow',
+        description: 'Finished on the website.',
+      }, `caches/create ${type}`);
+      assert(j.cache_code, `${type}: no cache_code: ${JSON.stringify(j)}`);
+      // only the owner sees it
+      const anon = await api.request('services/caches/geocache', { cache_code: j.cache_code, fields: 'code' }, { auth: 'key' });
+      assert(anon.status === 400, `${type}: unpublished cache visible without the owner's token (HTTP ${anon.status})`);
+      const u = okJson(await api.request('services/caches/update', { cache_code: j.cache_code, terrain: '2' },
+        { auth: 'hmac', method: 'POST' }), `caches/update unpublished ${type}`);
+      assert(u.changed.join() === 'terrain', `${type}: changed is ${u.changed}`);
+      const own = okJson(await api.request('services/caches/geocache',
+        { cache_code: j.cache_code, fields: 'code|status|terrain|owner' }, { auth: 'hmac' }), `geocache unpublished ${type} as owner`);
+      assert(own.status === 'Unpublished', `${type}: owner sees status '${own.status}'`);
+      assert(Number(own.terrain) === 2 && own.owner.uuid === ctx.user?.uuid, `${type}: owner reads ${JSON.stringify(own)}`);
+      codes.push(j.cache_code);
+    }
+    // a status log would publish it past the website's rules: refused
+    const st = okJson(await api.request('services/logs/submit', { cache_code: codes[0], logtype: 'Ready to search', comment: '' },
+      { auth: 'hmac', method: 'POST' }), 'logs/submit status log on an unpublished cache');
+    assert(st.success === false, `status log accepted: ${JSON.stringify(st)}`);
+    // search lists them only when asked for (status=Unpublished), and only to the owner
+    const search = (status, auth = 'hmac') => api.request('services/caches/search/all',
+      { owner_uuid: ctx.user.uuid, status, limit: '500' }, { auth });
+    const plain = okJson(await search('Available|Temporarily unavailable|Archived'), 'search/all without Unpublished');
+    assert(!codes.some(c => plain.results.includes(c)), 'unpublished cache listed without status=Unpublished');
+    const own = okJson(await search('Unpublished'), 'search/all status=Unpublished');
+    assert(codes.every(c => own.results.includes(c)), `status=Unpublished misses some of ${codes}: ${own.results}`);
+    const mixed = okJson(await search('Available|Unpublished'), 'search/all status=Available|Unpublished');
+    assert(codes.every(c => mixed.results.includes(c)), 'Available|Unpublished misses the unpublished caches');
+    const anonSearch = await search('Unpublished', 'key');
+    assert(anonSearch.status === 400, `status=Unpublished without a token: HTTP ${anonSearch.status}, expected 400`);
+    const others = okJson(await api.request('services/caches/search/all', { owner_uuid: '-' + ctx.user.uuid, status: 'Unpublished', limit: '500' },
+      { auth: 'hmac' }), 'search/all status=Unpublished, other owners');
+    assert(others.results.length === 0, `status=Unpublished returns caches of other users: ${others.results}`);
+    return `${codes.join(', ')}; only the owner reads them (status Unpublished), update works, status log refused, searchable with status=Unpublished by the owner only`;
+  });
+
+  await check('write: caches/update', async () => {
+    needCache();
+    if (w.foreign) skip('writeCache is not the test user\'s cache');
+    const name = `okapi-test ${stamp} (updated)`;
+    const update = params => api.request('services/caches/update', { cache_code: w.code, ...params }, { auth: 'hmac', method: 'POST' });
+    const before = await read('alt_wpts');
+    const u = okJson(await update({ cache_name: name, difficulty: '2.5', terrain: '1.5', hint2: '',
+      description: 'New <plain> text\nline 2', remove_alt_wpts: before.alt_wpts[0].name }), 'caches/update');
+    assert(u.changed.join() === 'cache_name,difficulty,description,hint2,alt_wpts', `changed is ${u.changed}`);
+    assert((await read('description')).description.includes('New &lt;plain&gt; text'), 'description not replaced as plain text');
+    const c = await read('name|difficulty|terrain|hint2|alt_wpts');
+    assert(c.name === name, `name is '${c.name}'`);
+    assert(Number(c.difficulty) === 2.5, `difficulty is ${c.difficulty}`);
+    assert(c.hint2 === '', `hint2 not removed: ${JSON.stringify(c.hint2)}`);
+    assert(c.alt_wpts.map(x => x.type).join() === 'poi,stage,final', `alt_wpts after removal: ${c.alt_wpts.map(x => x.type)}`);
+    const pw = okJson(await update({ passwd: 'okapitest' }), 'caches/update passwd');
+    assert(pw.changed.join() === 'passwd' && (await read('req_passwd')).req_passwd === true, `passwd not set: ${pw.changed}`);
+    const nopw = okJson(await update({ passwd: '' }), 'caches/update passwd clear');
+    assert(nopw.changed.join() === 'passwd' && (await read('req_passwd')).req_passwd === false, `passwd not removed: ${nopw.changed}`);
+    const again = okJson(await update({ cache_name: name, difficulty: '2.5' }), 'caches/update');
+    assert(again.changed.length === 0, `unchanged values changed ${again.changed}`);
+    for (const [what, params] of [['empty latitude', { latitude: '', longitude: '' }], ['latitude alone', { latitude: '52.3' }],
+      ['unknown waypoint', { remove_alt_wpts: `${w.code}-9` }], ['status', { status: 'Archived' }]]) {
+      const r = await update(params);
+      assert(r.status === 400, `${what}: HTTP ${r.status}, expected 400`);
+    }
+    return 'name, difficulty, hint, a waypoint and the log password changed; unchanged values left alone; bad values refused';
+  });
 
   await check('write: save_user_coords set and remove', async () => {
     needCache();
@@ -461,6 +586,59 @@ if (write) {
       if (!deleted) await api.request('services/logs/delete', { log_uuid: uuid }, { auth: 'hmac', method: 'POST' });
     }
     return `log ${uuid}: image added and deleted, log with an image deleted`;
+  });
+
+  // Status changes are status logs (services/logs/submit), so they need a full website.
+  // OCDE records each status change in cache_status_modified, keyed by cache and second,
+  // so two changes of one cache within the same second collide: wait a little before each.
+  const status = async (method, expected) => {
+    await new Promise(r => setTimeout(r, 1100));
+    const res = await api.request(`services/caches/${method}`,
+      { cache_code: w.code, comment: `okapi-test ${method}` }, { auth: 'hmac', method: 'POST' });
+    if (/OcHTMLPurifier/.test(res.text)) skip('OKAPI runs without the website (OcHTMLPurifier missing)');
+    const j = okJson(res, `caches/${method}`);
+    assert(j.success === true && j.log_uuid, `${method} failed: ${j.message ?? JSON.stringify(j)}`);
+    const c = await read('status');
+    assert(c.status === expected, `after ${method} status is ${c.status}`);
+  };
+
+  await check('write: caches/disable refused on a cache of someone else', async () => {
+    needToken();
+    const code = w.foreign ? w.code : ctx.cacheCode;
+    const c = okJson(await api.request('services/caches/geocache', { cache_code: code, fields: 'owner|status' }, { auth: 'hmac' }), 'geocache');
+    if (c.owner.uuid === ctx.user?.uuid) skip(`${code} is the test user's own cache`);
+    const j = okJson(await api.request('services/caches/disable', { cache_code: code }, { auth: 'hmac', method: 'POST' }), 'caches/disable');
+    assert(j.success === false, `disable was not refused: ${JSON.stringify(j)}`);
+    const after = okJson(await api.request('services/caches/geocache', { cache_code: code, fields: 'status' }, { auth: 'hmac' }), 'geocache');
+    assert(after.status === c.status, `status changed to ${after.status}`);
+    return `${code}: "${j.message}"`;
+  });
+
+  await check('write: status change to the current status refused', async () => {
+    needCache();
+    if (w.foreign) skip('writeCache is not the test user\'s cache');
+    const before = (await read('status')).status;
+    const method = before === 'Available' ? 'enable' : 'disable';
+    const j = okJson(await api.request(`services/caches/${method}`, { cache_code: w.code }, { auth: 'hmac', method: 'POST' }), `caches/${method}`);
+    assert(j.success === false && !j.log_uuid, `${method} on a cache that is ${before} was not refused: ${JSON.stringify(j)}`);
+    assert((await read('status')).status === before, 'status changed');
+    return `${method} on ${before}: "${j.message}"`;
+  });
+
+  await check('write: caches/disable and enable', async () => {
+    needCache();
+    if (w.foreign) skip('writeCache is not the test user\'s cache');
+    await status('disable', 'Temporarily unavailable');
+    await status('enable', 'Available');
+    return 'disabled and enabled again, with status logs';
+  });
+
+  // Always last: archive the test cache, even if checks above failed.
+  await check('write: caches/archive (the test cache)', async () => {
+    needCache();
+    if (w.foreign) skip('writeCache is not the test user\'s cache');
+    await status('archive', 'Archived');
+    return `${w.code} archived`;
   });
 }
 
