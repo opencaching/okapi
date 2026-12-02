@@ -110,6 +110,37 @@ You can also read about how OKAPI tries to deal with OC site and branch differen
   * A working Opencaching site.
 
 
+## Releases ##
+
+OKAPI is released from `master`. A release is a `master` commit published on the
+[releases page](https://github.com/opencaching/okapi/releases), usually after a
+merge day, with notes saying:
+
+  * the full commit id,
+  * what changed since the previous release (for client developers and site
+    admins),
+  * database migrations, if any (and how to roll them back),
+  * how it was tested (OCDE and OCPL test installations, MariaDB versions).
+
+Release tags are named `okapi-YYYY-MM-DD`. Composer does not read them as
+version numbers, so they don't change what Composer installs.
+
+Sites install a release, not whatever `master` is on the day they update:
+
+  * **Composer (OCDE):** require the release commit exactly,
+    `"opencaching/okapi": "dev-master#<full commit id>"`. A general
+    `composer update` then leaves OKAPI alone; only a change of this pin moves
+    it. Change the pin with `composer update opencaching/okapi`, deploy with
+    `composer install`, then run OKAPI's update (`/okapi/update` or the site's
+    own update script). OKAPI reads the installed commit from Composer, so
+    there is nothing else to edit.
+  * **Copy in the site's repository (OCPL):** take the files of the release
+    commit and record that commit with them.
+
+Afterwards, `services/apisrv/installation` reports the release commit in
+`okapi_git_revision`.
+
+
 ## Installation / Update Instructions ##
 
 An OKAPI installation is bundled with both active Opencaching code distributions,
@@ -117,8 +148,8 @@ namely the OCDE code branch (that you can obtain from the
 [OCDE repository](https://github.com/OpencachingDeutschland/oc-server3/tree/stable))
 and the OCPL code branch (available in the
 [OCPL repository](https://github.com/opencaching/opencaching-pl)). The OCDE
-installation will fetch current OKAPI code via Composer, while it is directly
-included in the OCPL distribution.
+installation fetches an OKAPI release via Composer, while it is directly
+included in the OCPL distribution (see [Releases](#releases)).
 
 After setting up the OC installation, take these steps to enable OKAPI:
 
@@ -141,11 +172,6 @@ After setting up the OC installation, take these steps to enable OKAPI:
   3. Update OKAPI database (visit `http(s)://yoursite/okapi/update`),
   4. Check your email. OKAPI should send you email messages with further
      installation steps like installation the OKAPI cronjob.
-
-**Important:** Some OC installations use automatic updates via a post-commit
-script. This means that every change commited to OKAPI will be immediatelly
-installed on production servers (after about 30 seconds of delay). If you'd
-like your installation to be updated in a similar manner, email us.
 
 ### Additional development settings ###
 
