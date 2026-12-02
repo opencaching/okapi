@@ -57,13 +57,15 @@ class WebService
 
             /* Production. */
 
-            if (Okapi::getVersionNumber() !== null) {
-                return "api_ref/method_index#prod#".Okapi::getVersionNumber();
-            } else {
-                $methodnames = OkapiServiceRunner::$all_names;
-                sort($methodnames);
-                return "api_ref/method_index#".md5(implode("#", $methodnames));
-            }
+            # The installed revision and the list of methods are part of the
+            # key, so that a cached index never lists other methods than the
+            # installed code has. (okapi_cache keys hold 64 characters.)
+
+            $methodnames = OkapiServiceRunner::$all_names;
+            sort($methodnames);
+            return "api_ref/method_index#prod#".md5(
+                Okapi::getGitRevision()."#".implode("#", $methodnames)
+            );
 
         } else {
 
