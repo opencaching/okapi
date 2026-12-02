@@ -185,6 +185,45 @@ class OkapiExceptionHandler
         );
     }
 
+    /**
+     * The request headers whose values go into error reports. Error reports
+     * are mailed to the admins, so every other header (cookies, credentials,
+     * client addresses, referrers, anything a site or proxy may add) is
+     * listed by name only.
+     */
+    private static $reported_headers = array(
+        'host', 'user-agent', 'accept', 'accept-language', 'content-type',
+        'content-length', 'x-forwarded-proto', 'x-forwarded-port',
+    );
+
+    /** Request parameters whose values are left out of error reports. */
+    private static $private_params = array(
+        'password', 'passwd', 'email', 'oauth_token', 'oauth_signature', 'oauth_verifier',
+    );
+
+    private static function header_for_report($name, $value)
+    {
+        if (in_array(strtolower($name), self::$reported_headers)) {
+            return $value;
+        }
+        return "(removed)";
+    }
+
+    private static function without_private_params($uri)
+    {
+        return preg_replace_callback(
+            '/([?&])([^=&]*)=([^&]*)/',
+            function ($m) {
+                $name = strtolower(urldecode($m[2]));
+                if (in_array($name, self::$private_params)) {
+                    return $m[1].$m[2]."=(removed)";
+                }
+                return $m[0];
+            },
+            $uri
+        );
+    }
+
     public static function get_exception_info($e)
     {
         $exception_info = "===== ERROR MESSAGE =====\n"
@@ -219,7 +258,7 @@ class OkapiExceptionHandler
         }
 
         $exception_info .= (isset($_SERVER['REQUEST_URI']) ? "--- OKAPI method called ---\n".
-            preg_replace("/([?&])/", "\n$1", $_SERVER['REQUEST_URI'])."\n\n" : "");
+            preg_replace("/([?&])/", "\n$1", self::without_private_params($_SERVER['REQUEST_URI']))."\n\n" : "");
         $exception_info .= "--- OKAPI version ---\n".Okapi::getVersionNumber().
             " (".Okapi::getGitRevision().")\n\n";
 
@@ -228,9 +267,10 @@ class OkapiExceptionHandler
         # see https://github.com/opencaching/okapi/issues/243.
         if (function_exists('getallheaders'))
         {
+            $headers = getallheaders();
             $exception_info .= "--- Request headers ---\n".implode("\n", array_map(
-                    function($k, $v) { return "$k: $v"; },
-                    array_keys(getallheaders()), array_values(getallheaders())
+                    function($k, $v) { return "$k: ".self::header_for_report($k, $v); },
+                    array_keys($headers), array_values($headers)
                 ));
         }
 
