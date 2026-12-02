@@ -28,30 +28,96 @@ class Okapi
 
     private static $okapi_vars = null;
 
+    /**
+     * The OKAPI version number, or null if it is not known.
+     *
+     * Automatically deployed packages have it built in. Otherwise it comes
+     * from VERSION_FILE, but only while that file describes the code which is
+     * actually installed (see getGitRevision): a version file left over from
+     * an older OKAPI must not be taken for the current version.
+     */
     public static function getVersionNumber()
     {
-        if (!self::$version_number)
-        {
-            $versionFile = Settings::get('VERSION_FILE');
-            if ($versionFile) {
-                $meta = include $versionFile;
-                self::$version_number = $meta['version_number'];
-            }
-        }
+        self::load_version();
         return self::$version_number;
     }
 
+    /**
+     * The git commit of the installed OKAPI code, or null if it is not known.
+     *
+     * Automatically deployed packages have it built in. If OKAPI was installed
+     * with Composer, Composer knows the exact commit it installed. Only if
+     * neither is the case, it comes from VERSION_FILE.
+     */
     public static function getGitRevision()
     {
-        if (!self::$git_revision)
-        {
-            $versionFile = Settings::get('VERSION_FILE');
-            if ($versionFile) {
-                $meta = include $versionFile;
-                self::$git_revision = $meta['git_revision'];
-            }
-        }
+        self::load_version();
         return self::$git_revision;
+    }
+
+    private static $version_loaded = false;
+
+    private static function load_version()
+    {
+        if (self::$version_loaded) {
+            return;
+        }
+        self::$version_loaded = true;
+        if (self::$git_revision) {
+            # Automatically deployed package.
+            return;
+        }
+        $installed_revision = self::get_composer_revision();
+        $meta = null;
+        $versionFile = Settings::get('VERSION_FILE');
+        if ($versionFile) {
+            $meta = include $versionFile;
+        }
+        if ($installed_revision) {
+            self::$git_revision = $installed_revision;
+            self::$version_number = (
+                is_array($meta) && isset($meta['git_revision'])
+                && $meta['git_revision'] === $installed_revision
+            ) ? $meta['version_number'] : null;
+        } elseif (is_array($meta)) {
+            self::$git_revision = $meta['git_revision'];
+            self::$version_number = $meta['version_number'];
+        }
+    }
+
+    /**
+     * The commit Composer installed OKAPI from, or null.
+     *
+     * Read from Composer's installed.php of the site, next to OKAPI's own
+     * directory (vendor/opencaching/okapi). Not through the
+     * Composer\InstalledVersions class: OKAPI's own autoloader maps that class
+     * to a file which is not shipped.
+     */
+    private static function get_composer_revision()
+    {
+        $package_dir = realpath(__DIR__.'/../..');
+        if ($package_dir === false) {
+            return null;
+        }
+        $installed_file = $package_dir.'/../../composer/installed.php';
+        if (!is_file($installed_file)) {
+            return null;
+        }
+        $installed = include $installed_file;
+        if (!isset($installed['versions']['opencaching/okapi'])) {
+            return null;
+        }
+        $package = $installed['versions']['opencaching/okapi'];
+        if (!isset($package['install_path'], $package['reference'])
+            || realpath($package['install_path']) !== $package_dir
+        ) {
+            return null;
+        }
+        $reference = $package['reference'];
+        if (is_string($reference) && preg_match('/^[0-9a-f]{40}$/', $reference)) {
+            return $reference;
+        }
+        return null;
     }
 
     /** Return a new, random UUID. */
