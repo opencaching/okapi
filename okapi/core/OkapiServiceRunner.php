@@ -46,7 +46,6 @@ class OkapiServiceRunner
         'services/lists/add_caches',
         'services/lists/create',
         'services/lists/delete',
-        'services/lists/get_caches',
         'services/lists/remove_caches',
         'services/lists/query',
         'services/lists/update',

@@ -55,7 +55,7 @@ It writes only per-user data, to an existing cache named by `writeCache` in the
 target, and removes all of it again; the cache itself is never changed:
 1. `caches/save_user_coords`: set, read back via `saved_value` and `user_coords`, remove
 2. `caches/save_personal_notes`: set, read back, clear
-3. `lists/*`: create, add the cache, get, remove, delete the list
+3. `lists/*`: create, add the cache, query, remove, delete the list
    (only when `has_lists` is set)
 4. `draftlogs/upload_fieldnotes` with one hybrid file (UTF-16LE, GC log type names,
    records of other platforms), then `draftlogs/query` and `draftlogs/delete`

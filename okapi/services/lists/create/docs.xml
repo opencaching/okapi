@@ -9,18 +9,18 @@
     </desc>
     <req name='list_name'>
         <p>The list's name, at most 80 characters, unique among the user's lists (as on the website).
-        A public list (list_status 2 or 3) needs a name of at least 10 characters.</p>
+        A public list (list_status public or public_on_caches) needs a name of at least 10 characters.</p>
     </req>
     <opt name='list_description'>
         <p>Plain text. The website keeps list descriptions as HTML, so the text is stored HTML-escaped,
         with its line breaks as &lt;br /&gt;.</p>
     </opt>
-    <opt name='list_status' default='0'>
+    <opt name='list_status' default='private'>
         <p>Who can see the list (the website's "visibility"):</p>
         <ul>
-            <li><b>0</b> - private,</li>
-            <li><b>2</b> - public,</li>
-            <li><b>3</b> - public, and shown in the listings of the caches on it.</li>
+            <li><b>private</b> - only the user (and whoever knows the list's password),</li>
+            <li><b>public</b> - everybody,</li>
+            <li><b>public_on_caches</b> - everybody, and the list is shown on the pages of the caches on it.</li>
         </ul>
     </opt>
     <opt name='list_password'>
@@ -34,6 +34,7 @@
     </opt>
     <common-format-params/>
     <returns>
-        <p>A dictionary with <b>list_id</b>, the new list's id.</p>
+        <p>The new list, as one entry of
+        <a href='%OKAPI:methodref:services/lists/query%'>services/lists/query</a>.</p>
     </returns>
 </xml>

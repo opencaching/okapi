@@ -14,18 +14,22 @@
     </req>
     <opt name='list_name'>
         <p>The list's name, at most 80 characters, unique among the user's lists (as on the website).
-        A public list (list_status 2 or 3) needs a name of at least 10 characters.</p>
+        A public list (list_status public or public_on_caches) needs a name of at least 10 characters.</p>
     </opt>
     <opt name='list_description'>
-        <p>Plain text; an empty value removes the description. The website keeps list descriptions as HTML, so the text is stored HTML-escaped,
-        with its line breaks as &lt;br /&gt;.</p>
+        <p>Plain text; an empty value removes the description. The website keeps list descriptions as
+        HTML, so the text is stored HTML-escaped, with its line breaks as &lt;br /&gt;.</p>
+        <p>Sending back the <b>description</b> that services/lists/query returned leaves the
+        description as it is. A description that was formatted on the website (more than paragraphs
+        and line breaks, see <b>description_html</b>) can't be replaced through OKAPI, because the
+        plain text would lose its formatting: HTTP 400, change it on the website.</p>
     </opt>
     <opt name='list_status'>
         <p>Who can see the list (the website's "visibility"):</p>
         <ul>
-            <li><b>0</b> - private,</li>
-            <li><b>2</b> - public,</li>
-            <li><b>3</b> - public, and shown in the listings of the caches on it.</li>
+            <li><b>private</b> - only the user (and whoever knows the list's password),</li>
+            <li><b>public</b> - everybody,</li>
+            <li><b>public_on_caches</b> - everybody, and the list is shown on the pages of the caches on it.</li>
         </ul>
     </opt>
     <opt name='list_password'>
