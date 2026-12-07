@@ -51,7 +51,7 @@ class WebService
             ");
         }
 
-        $result = array('list_id' => $list_id);
-        return Okapi::formatted_response($request, $result);
+        $created = ListsCommon::get_lists($user_id, array($list_id));
+        return Okapi::formatted_response($request, $created[0]);
     }
 }

@@ -39,12 +39,22 @@ class ListsCommon
         return (int)$found;
     }
 
-    /** list_status: 0 private, 2 public, 3 public and shown in cache listings (the website's visibility). */
+    /** list_status / status words and the website's visibility numbers (cache_lists.is_public). */
+    private static $statuses = array('private' => 0, 'public' => 2, 'public_on_caches' => 3);
+
+    /** The website's visibility number for a list_status word. */
     public static function parse_status($value)
     {
-        if (!in_array((string)$value, array('0', '2', '3'), true))
-            throw new InvalidParam('list_status', "Must be 0, 2 or 3.");
-        return (int)$value;
+        if (!isset(self::$statuses[(string)$value]))
+            throw new InvalidParam('list_status', "Must be 'private', 'public' or 'public_on_caches'.");
+        return self::$statuses[(string)$value];
+    }
+
+    /** The list_status word for the website's visibility number. */
+    public static function status_name($is_public)
+    {
+        $name = array_search((int)$is_public, self::$statuses, true);
+        return ($name === false) ? 'private' : $name;
     }
 
     public static function parse_bool($name, $value)
@@ -87,6 +97,23 @@ class ListsCommon
         return nl2br(htmlspecialchars($text, ENT_QUOTES, 'UTF-8'), true);
     }
 
+    /** True if the HTML has no formatting beyond paragraphs and line breaks (what description_html writes). */
+    public static function is_simple_description($html)
+    {
+        $rest = preg_replace('~<\s*(/?p|br\s*/?)\s*>~i', '', $html);
+        return strpos($rest, '<') === false;
+    }
+
+    /** The plain text of a stored description (the reverse of description_html for simple ones). */
+    public static function description_text($html)
+    {
+        $text = str_replace(array("\r\n", "\r"), "\n", $html);
+        $text = preg_replace('~<\s*br\s*/?\s*>\n?~i', "\n", $text);
+        $text = preg_replace('~<\s*/p\s*>\s*<\s*p\s*>~i', "\n\n", $text);
+        $text = strip_tags($text);
+        return trim(html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    }
+
     public static function check_password($password)
     {
         if (mb_strlen($password, 'UTF-8') > 80)
@@ -99,7 +126,7 @@ class ListsCommon
     {
         if ($cache_codes === null || $cache_codes === '')
             throw new InvalidParam('cache_codes', 'Missing.');
-        $codes = array_values(array_unique(array_filter(array_map('trim', explode('|', $cache_codes)), 'strlen')));
+        $codes = array_values(array_unique(array_filter(array_map(function ($c) { return strtoupper(trim($c)); }, explode('|', $cache_codes)), 'strlen')));
         if (count($codes) == 0)
             throw new InvalidParam('cache_codes', 'Missing.');
         if (count($codes) > self::MAX_CODES)
@@ -108,25 +135,49 @@ class ListsCommon
     }
 
     /**
-     * The ids of the caches with these codes; with $visible_only only the ones OKAPI shows.
-     * Looked up separately because OCDE's triggers on cache_list_items write to caches, and MySQL
-     * refuses that inside a statement that reads caches (error 1442).
+     * code => array(cache_id, visible) for the codes that exist; visible = a status OKAPI shows
+     * (Available, Temporarily unavailable, Archived). Looked up separately because OCDE's triggers
+     * on cache_list_items write to caches, and MySQL refuses that inside a statement that reads
+     * caches (error 1442).
      */
-    public static function cache_ids($codes, $visible_only)
+    public static function find_caches($codes)
     {
-        return Db::select_column("
-            select cache_id
+        $rs = Db::query("
+            select wp_oc, cache_id, status
             from caches
             where wp_oc in ('".implode("','", array_map('\okapi\core\Db::escape_string', $codes))."')
-            ".($visible_only ? "and status in (1, 2, 3)" : "")."
         ");
+        $found = array();
+        while ($row = Db::fetch_assoc($rs))
+            $found[strtoupper($row['wp_oc'])] = array((int)$row['cache_id'], in_array($row['status'], array(1, 2, 3)));
+        return $found;
+    }
+
+    /** list_ids of services/lists/query: pipe-separated numbers. */
+    public static function parse_list_ids($list_ids)
+    {
+        $ids = array_values(array_unique(array_filter(array_map('trim', explode('|', $list_ids)), 'strlen')));
+        if (count($ids) == 0)
+            throw new InvalidParam('list_ids', 'Missing.');
+        if (count($ids) > self::MAX_CODES)
+            throw new InvalidParam('list_ids', 'At most '.self::MAX_CODES.' list ids per request.');
+        foreach ($ids as $id)
+            if (!ctype_digit($id))
+                throw new InvalidParam('list_ids', 'Must be numbers separated by |.');
+        return array_map('intval', $ids);
+    }
+
+    /** OKAPI's date format (ISO 8601 with the offset) for a DATETIME of the database, or null. */
+    private static function iso_date($value)
+    {
+        return ($value === null || $value === '') ? null : date('c', strtotime($value));
     }
 
     /**
-     * The user's lists in the structure of services/lists/query (all of them, or the one with $only_id).
+     * The user's lists in the structure of services/lists/query (all of them, or the ones in $only_ids).
      * $with_caches adds the codes of the caches on each list.
      */
-    public static function get_lists($user_id, $only_id = null, $with_caches = false)
+    public static function get_lists($user_id, $only_ids = null, $with_caches = false)
     {
         $rs = Db::query("
             select
@@ -138,22 +189,35 @@ class ListsCommon
                     and clw.user_id = '".Db::escape_string($user_id)."') as watched_by_me
             from cache_lists cl
             where cl.user_id = '".Db::escape_string($user_id)."'
-            ".($only_id !== null ? "and cl.id = '".Db::escape_string($only_id)."'" : "")."
+            ".($only_ids !== null ? "and cl.id in ('".implode("','", array_map('intval', (array)$only_ids))."')" : "")."
             order by cl.name
         ");
+        $owner = Db::select_row("
+            select uuid, username
+            from user
+            where user_id = '".Db::escape_string($user_id)."'
+        ");
+        $owner = array(
+            'uuid' => $owner['uuid'],
+            'username' => $owner['username'],
+            'profile_url' => Settings::get('SITE_URL')."viewprofile.php?userid=".$user_id,
+        );
         $lists = array();
         while ($row = Db::fetch_assoc($rs))
         {
             $lists[] = array(
                 'id' => (int)$row['id'],
                 'name' => $row['name'],
-                'description' => $row['description'],
-                'status' => (int)$row['is_public'],
+                'url' => Settings::get('SITE_URL')."cachelist.php?id=".$row['id'],
+                'owner' => $owner,
+                'description' => self::description_text($row['description']),
+                'description_html' => $row['description'],
+                'status' => self::status_name($row['is_public']),
                 'password' => $row['is_public'] == 0 ? $row['password'] : '',
                 'is_watched' => $row['watched_by_me'] > 0,
-                'date_created' => $row['date_created'],
-                'last_modified' => $row['last_modified'],
-                'last_added' => $row['last_added'],
+                'date_created' => self::iso_date($row['date_created']),
+                'last_modified' => self::iso_date($row['last_modified']),
+                'last_added' => self::iso_date($row['last_added']),
                 'caches_count' => (int)$row['caches_count'],
                 'watches_count' => (int)$row['watches_count'],
             );

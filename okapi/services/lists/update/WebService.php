@@ -4,6 +4,7 @@ namespace okapi\services\lists\update;
 
 use okapi\core\Db;
 use okapi\core\Exception\BadRequest;
+use okapi\core\Exception\InvalidParam;
 use okapi\core\Okapi;
 use okapi\core\Request\OkapiRequest;
 use okapi\services\lists\ListsCommon;
@@ -22,7 +23,7 @@ class WebService
         ListsCommon::require_lists();
         $user_id = $request->token->user_id;
         $list_id = ListsCommon::own_list_id($request->get_parameter('list_id'), $user_id);
-        $current = ListsCommon::get_lists($user_id, $list_id);
+        $current = ListsCommon::get_lists($user_id, array($list_id));
         $current = $current[0];
 
         // Every parameter is optional; one that is left out keeps the list's current value.
@@ -35,7 +36,7 @@ class WebService
         if ($name === null && $description === null && $status === null && $password === null && $watch === null)
             throw new BadRequest('Nothing to change: give at least one of list_name, list_description, list_status, list_password, list_watch.');
 
-        $status = ($status === null) ? $current['status'] : ListsCommon::parse_status($status);
+        $status = ListsCommon::parse_status(($status === null) ? $current['status'] : $status);
         $name = ($name === null) ? $current['name'] : trim($name);
         // Also checked when only the status changes: a public list needs a longer name.
         ListsCommon::check_name($name, $status, $user_id, $list_id);
@@ -44,8 +45,14 @@ class WebService
             "name = '".Db::escape_string($name)."'",
             "is_public = '".Db::escape_string($status)."'",
         );
-        if ($description !== null)
+        // The description a client read (plain text) and sends back unchanged leaves the stored
+        // HTML as it is. Changing a description the website formatted (beyond paragraphs and line
+        // breaks) is refused: the plain text would lose its formatting.
+        if ($description !== null && trim($description) !== $current['description']) {
+            if (!ListsCommon::is_simple_description($current['description_html']))
+                throw new InvalidParam('list_description', 'This description was formatted on the website; change it there.');
             $set[] = "description = '".Db::escape_string(ListsCommon::description_html($description))."'";
+        }
         if ($status != 0)
             $set[] = "password = ''";
         elseif ($password !== null)
@@ -70,7 +77,7 @@ class WebService
             }
         }
 
-        $updated = ListsCommon::get_lists($user_id, $list_id);
+        $updated = ListsCommon::get_lists($user_id, array($list_id));
         return Okapi::formatted_response($request, $updated[0]);
     }
 }

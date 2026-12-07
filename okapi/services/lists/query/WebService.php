@@ -21,7 +21,10 @@ class WebService
         $include_caches = $request->get_parameter('include_caches');
         $include_caches = ($include_caches === null) ? false : ListsCommon::parse_bool('include_caches', $include_caches);
 
-        $lists = ListsCommon::get_lists($request->token->user_id, null, $include_caches);
+        $list_ids = $request->get_parameter('list_ids');
+        $list_ids = ($list_ids === null) ? null : ListsCommon::parse_list_ids($list_ids);
+
+        $lists = ListsCommon::get_lists($request->token->user_id, $list_ids, $include_caches);
         return Okapi::formatted_response($request, $lists);
     }
 }

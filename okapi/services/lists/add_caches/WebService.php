@@ -23,17 +23,32 @@ class WebService
         $codes = ListsCommon::parse_codes($request->get_parameter('cache_codes'));
 
         // Like on the website, only caches the user can see go on a list: the ones OKAPI shows
-        // (Available, Temporarily unavailable, Archived). Unknown codes and caches already on the
-        // list are skipped; added_count says how many were added.
+        // (Available, Temporarily unavailable, Archived). Every code that is not added is reported
+        // with its reason.
+        $found = ListsCommon::find_caches($codes);
         $added = 0;
-        foreach (ListsCommon::cache_ids($codes, true) as $cache_id) {
-            $added += Db::execute("
+        $not_added = array();
+        foreach ($codes as $code) {
+            if (!isset($found[$code])) {
+                $not_added[] = array('code' => $code, 'reason' => 'unknown');
+                continue;
+            }
+            list($cache_id, $visible) = $found[$code];
+            if (!$visible) {
+                $not_added[] = array('code' => $code, 'reason' => 'not_visible');
+                continue;
+            }
+            $n = Db::execute("
                 insert ignore into cache_list_items (cache_list_id, cache_id)
                 values ('".Db::escape_string($list_id)."', '".Db::escape_string($cache_id)."')
             ");
+            if ($n > 0)
+                $added += $n;
+            else
+                $not_added[] = array('code' => $code, 'reason' => 'already_on_list');
         }
 
-        $result = array('added_count' => $added);
+        $result = array('added_count' => $added, 'not_added' => $not_added);
         return Okapi::formatted_response($request, $result);
     }
 }
