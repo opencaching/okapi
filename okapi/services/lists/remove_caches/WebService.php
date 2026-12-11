@@ -19,16 +19,19 @@ class WebService
     public static function call(OkapiRequest $request)
     {
         ListsCommon::require_lists();
-        $list_id = ListsCommon::own_list_id($request->get_parameter('list_id'), $request->token->user_id);
+        $user_id = $request->token->user_id;
+        $list_id = ListsCommon::own_list_id($request->get_parameter('list_id'), $user_id);
         $codes = ListsCommon::parse_codes($request->get_parameter('cache_codes'));
 
-        // Every code that is not removed is reported with its reason.
-        $found = ListsCommon::find_caches($codes);
+        // Every code that is not removed is reported with its reason. A cache on the list is
+        // removed even if OKAPI no longer shows it (e.g. locked since it was added); one that is not
+        // on the list and that OKAPI doesn't show is not_found, as if it didn't exist.
+        $found = ListsCommon::find_caches($codes, $user_id);
         $removed = 0;
         $not_removed = array();
         foreach ($codes as $code) {
             if (!isset($found[$code])) {
-                $not_removed[] = array('code' => $code, 'reason' => 'unknown');
+                $not_removed[] = array('cache_code' => $code, 'reason' => 'not_found');
                 continue;
             }
             $n = Db::execute("
@@ -38,8 +41,10 @@ class WebService
             ");
             if ($n > 0)
                 $removed += $n;
+            elseif ($found[$code][1])
+                $not_removed[] = array('cache_code' => $code, 'reason' => 'not_on_list');
             else
-                $not_removed[] = array('code' => $code, 'reason' => 'not_on_list');
+                $not_removed[] = array('cache_code' => $code, 'reason' => 'not_found');
         }
 
         $result = array('removed_count' => $removed, 'not_removed' => $not_removed);
