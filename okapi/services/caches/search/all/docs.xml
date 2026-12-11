@@ -269,6 +269,22 @@
         IDs. You should not use them. This parameter was implemented for
         internal use.</p>
     </opt>
+    <opt name='list_ids' infotags="ocde-specific">
+        <p>Pipe-separated list of cache list IDs (the <b>id</b> of
+        <a href='%OKAPI:methodref:services/lists/query%'>services/lists/query</a>), at most 500.
+        If given, then only the caches which are on at least one of these lists will be included.
+        The user's own lists (this needs an Access Token) and public lists count; IDs of other
+        lists and of lists that don't exist are ignored.</p>
+
+        <p>If you want all caches of a list, then please note the default value of the
+        <b>status</b> parameter: you may want to include Temporarily unavailable and Archived
+        caches. Like any search, the result has a <b>limit</b>; use <b>offset</b> for more.</p>
+
+        <p>Only some Opencaching sites have cache lists (see <b>has_lists</b> in
+        <a href='%OKAPI:methodref:services/apisrv/installation%'>services/apisrv/installation</a>).
+        If this site does not have them, then whenever you use this parameter, you will
+        <b>always</b> receive an empty result.</p>
+    </opt>
     <opt name='set_and'>
         <p>ID of a set previously created with the <b>search/save</b> method.
         If given, the results are

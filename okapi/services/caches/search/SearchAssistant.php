@@ -644,6 +644,40 @@ class SearchAssistant
         unset($powertrail_ids, $join_powertrails);
 
         #
+        # list_ids
+        #
+
+        if ($tmp = $this->request->get_parameter('list_ids'))
+        {
+            # Caches on the given cache lists: the user's own lists and public lists of others.
+            # Other ids are ignored (like those of inactive geopaths).
+
+            $list_ids = array_filter(array_map('trim', explode('|', $tmp)), 'strlen');
+            foreach ($list_ids as $id) {
+                if (!ctype_digit($id))
+                    throw new InvalidParam('list_ids', "Numbers separated by | expected, '$tmp' found.");
+            }
+            if (count($list_ids) > 500)
+                throw new InvalidParam('list_ids', 'At most 500 list ids.');
+            if (Settings::get('OC_BRANCH') == 'oc.de' && count($list_ids) > 0) {
+                $user_id = $this->request->token ? $this->request->token->user_id : null;
+                $where_conds[] = "caches.cache_id in (
+                    select cli.cache_id
+                    from cache_list_items cli, cache_lists cl
+                    where
+                        cl.id = cli.cache_list_id
+                        and cl.id in ('".implode("','", array_map('\okapi\core\Db::escape_string', $list_ids))."')
+                        and (
+                            cl.is_public >= 2
+                            ".($user_id !== null ? "or cl.user_id = '".Db::escape_string($user_id)."'" : "")."
+                        )
+                )";
+            } else {
+                $where_conds[] = "0=1";
+            }
+        }
+
+        #
         # set_and
         #
 

@@ -4,36 +4,61 @@
     <issue-id>627</issue-id>
     <desc>
         <p>Creates an empty cache list for the user. Caches are added with
-        <a href='%OKAPI:methodref:services/lists/add_caches%'>services/lists/add_caches</a>.
+        <a href='%OKAPI:methodref:services/lists/add_caches%'>services/lists/add_caches</a>, and the
+        user can watch it with <a href='%OKAPI:methodref:services/lists/mark%'>services/lists/mark</a>.
         The same rules apply as on the website's list form.</p>
+        <p>Values the user can fix (e.g. a name that is already taken) are not an error: the method
+        then returns <b>success</b> false and a message per parameter, and creates nothing. Invalid
+        requests (e.g. an unknown <b>status</b>) get HTTP 400, like elsewhere in OKAPI.</p>
     </desc>
-    <req name='list_name'>
+    <req name='name'>
         <p>The list's name, at most 80 characters, unique among the user's lists (as on the website).
-        A public list (list_status 2 or 3) needs a name of at least 10 characters.</p>
+        A public list (status public or public_on_caches) needs a name of at least 10 characters.</p>
     </req>
-    <opt name='list_description'>
-        <p>Plain text. The website keeps list descriptions as HTML, so the text is stored HTML-escaped,
-        with its line breaks as &lt;br /&gt;.</p>
+    <opt name='description'>
+        <p>The list's description, in the format given by <b>description_format</b>. The website
+        keeps list descriptions as HTML; OKAPI stores the description as HTML too, after the same
+        purification as the website's list form.</p>
     </opt>
-    <opt name='list_status' default='0'>
+    <opt name='description_format'>
+        <p>Required with <b>description</b>: <b>html</b> or <b>plaintext</b>, as
+        <b>comment_format</b> in <a href='%OKAPI:methodargref:services/logs/submit%'>services/logs/submit</a>.
+        Plain text is stored HTML-escaped, with its line breaks as &lt;br /&gt;.</p>
+        <p><b>Important note:</b> The subset of allowed HTML elements is left undefined
+        and may change in the future. For future-compatibility, you should use only
+        basic formatting tags.</p>
+    </opt>
+    <opt name='status' default='private'>
         <p>Who can see the list (the website's "visibility"):</p>
         <ul>
-            <li><b>0</b> - private,</li>
-            <li><b>2</b> - public,</li>
-            <li><b>3</b> - public, and shown in the listings of the caches on it.</li>
+            <li><b>private</b> - only the user (and whoever knows the list's password),</li>
+            <li><b>public</b> - everybody,</li>
+            <li><b>public_on_caches</b> - everybody, and the list is shown on the pages of the caches on it.</li>
         </ul>
+        <p>More values may be added in the future (the website already reserves one for lists shared
+        with friends). Clients should be prepared to read unknown values in
+        <a href='%OKAPI:methodref:services/lists/query%'>services/lists/query</a>.</p>
     </opt>
-    <opt name='list_password'>
+    <opt name='password'>
         <p>Only for private lists: other users who know the password can open the list on the website.
-        At most 80 characters. Like on the website, it is stored as given (not hashed), and it is
-        dropped when the list becomes public.</p>
+        At most 80 characters. Like on the website, it is stored as given (not hashed). A password
+        for a public list is an invalid request (HTTP 400).</p>
     </opt>
-    <opt name='list_watch' default='false'>
-        <p><b>true</b> or <b>false</b>: whether the user gets the website's notifications when caches
-        on the list get new logs.</p>
+    <opt name='langpref' default='en'>
+        <p>Pipe-separated list of ISO 639-1 language codes. This indicates the
+        order of preference in which language will be chosen for the
+        <b>messages</b>.</p>
     </opt>
     <common-format-params/>
     <returns>
-        <p>A dictionary with <b>list_id</b>, the new list's id.</p>
+        <p>A dictionary:</p>
+        <ul>
+            <li><b>success</b> - <b>true</b> if the list was created, <b>false</b> if a value was
+            not acceptable (nothing was created),</li>
+            <li><b>messages</b> - a dictionary of the parameters that were not acceptable, each with a
+            plain-text explanation for the user; empty on success,</li>
+            <li><b>list</b> - the new list, as one entry of
+            <a href='%OKAPI:methodref:services/lists/query%'>services/lists/query</a>, or null.</li>
+        </ul>
     </returns>
 </xml>

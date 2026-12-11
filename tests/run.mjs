@@ -331,41 +331,84 @@ if (write) {
     return 'set, too long refused, cleared';
   });
 
-  await check('write: lists create/query/update/add/get/remove/delete', async () => {
+  await check('write: lists create/query/edit/mark/add/remove/delete, search list_ids', async () => {
     needCache();
     if (!ctx.installation?.has_lists) skip('installation has no has_lists');
     const name = `okapi-test ${stamp}`;
-    const list = await post('services/lists/create', { list_name: name, list_description: 'a <b>b</b>\nc', list_watch: 'true' }, 'lists/create');
-    assert(list.list_id, 'no list_id');
+    const iso = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/;
     const raw = async (path, params) => api.request(path, params, { auth: 'hmac', method: 'POST' });
+    const query = async () => okJson(await api.request('services/lists/query', { owner_uuid: ctx.user.uuid }, { auth: 'hmac' }), 'lists/query');
+    const created = await post('services/lists/create', { name, description: 'a <b>b</b>\nc', description_format: 'plaintext' }, 'lists/create');
+    assert(created.success === true && Array.isArray(created.messages) && created.messages.length === 0, `create: ${JSON.stringify(created)}`);
+    const list = created.list;
+    assert(list.id && list.name === name && list.status === 'private' && list.is_watched === false && list.watchers === 0, `create: ${JSON.stringify(list)}`);
+    assert(iso.test(list.date_created) && iso.test(list.last_modified) && list.last_added === null, `create dates: ${list.date_created} ${list.last_modified} ${list.last_added}`);
+    assert(list.owner?.uuid === ctx.user.uuid && list.owner?.username && /cachelist\.php\?id=\d+$/.test(list.url), `create owner/url: ${JSON.stringify(list.owner)} ${list.url}`);
+    // plain text is stored escaped, the description is returned as the stored HTML
+    assert(list.description === 'a &lt;b&gt;b&lt;/b&gt;<br />\nc', `description ${JSON.stringify(list.description)}`);
     try {
-      // the website's name rules
-      const dup = await raw('services/lists/create', { list_name: name });
-      assert(dup.status === 400, `duplicate name: HTTP ${dup.status}, expected 400`);
-      const short = await raw('services/lists/create', { list_name: 'short', list_status: '2' });
-      if (short.status === 200) await post('services/lists/delete', { list_id: JSON.parse(short.text).list_id }, 'cleanup');
-      assert(short.status === 400, `public list with a 5-character name: HTTP ${short.status}, expected 400`);
-      const lists = okJson(await api.request('services/lists/query', { include_caches: 'true' }, { auth: 'hmac' }), 'lists/query');
-      assert(Array.isArray(lists), `query: expected an array, got ${JSON.stringify(lists).slice(0, 80)}`);
-      const mine = lists.find(l => l.id === list.list_id);
-      assert(mine, 'new list not in query');
-      assert(mine.status === 0 && mine.is_watched === true && Array.isArray(mine.cache_codes), `query entry: ${JSON.stringify(mine)}`);
-      // plain text in, escaped HTML stored (the website shows it as HTML)
-      assert(mine.description === 'a &lt;b&gt;b&lt;/b&gt;<br />\nc', `description stored as ${JSON.stringify(mine.description)}`);
-      const added = await post('services/lists/add_caches', { list_id: list.list_id, cache_codes: `${w.code}|${w.code}|OCZZZZZZ` }, 'add_caches');
-      assert(added.added_count === 1, `added_count ${added.added_count}, expected 1`);
-      const got = await post('services/lists/get_caches', { list_id: list.list_id }, 'get_caches');
-      assert(Array.isArray(got.cache_codes) && got.cache_codes.includes(w.code) && got.cache_count === 1, `get_caches: ${JSON.stringify(got)}`);
-      const upd = await post('services/lists/update', { list_id: list.list_id, list_description: '', list_watch: 'false' }, 'lists/update');
-      assert(upd.description === '' && upd.is_watched === false && upd.name === name, `update: ${JSON.stringify(upd)}`);
-      const removed = await post('services/lists/remove_caches', { list_id: list.list_id, cache_codes: w.code }, 'remove_caches');
-      assert(removed.removed_count === 1, `removed_count ${removed.removed_count}, expected 1`);
+      // what the user can fix: success false with a message per parameter
+      const dup = await post('services/lists/create', { name }, 'create (duplicate name)');
+      assert(dup.success === false && dup.messages?.name && dup.list === null, `duplicate name: ${JSON.stringify(dup)}`);
+      const short = await post('services/lists/create', { name: 'short', status: 'public' }, 'create (short public name)');
+      if (short.list) await post('services/lists/delete', { list_id: short.list.id }, 'cleanup');
+      assert(short.success === false && short.messages?.name, `public list with a 5-character name: ${JSON.stringify(short)}`);
+      const toPublic = await post('services/lists/edit', { list_id: list.id, status: 'public' }, 'edit (public, name ok)');
+      assert(toPublic.success === true && toPublic.list.status === 'public', `edit to public: ${JSON.stringify(toPublic)}`);
+      await post('services/lists/edit', { list_id: list.id, status: 'private' }, 'edit (back to private)');
+      // invalid requests: HTTP 400
+      for (const [params, why] of [
+        [{ name: `${name} n`, status: '2' }, 'status 2 (words only)'],
+        [{ name: `${name} n`, description: 'x' }, 'description without description_format'],
+        [{ name: `${name} n`, status: 'public', password: 'abc123' }, 'password on a public list'],
+      ]) {
+        const r = await raw('services/lists/create', params);
+        if (r.status === 200) { const j = JSON.parse(r.text); if (j.list) await post('services/lists/delete', { list_id: j.list.id }, 'cleanup'); }
+        assert(r.status === 400, `${why}: HTTP ${r.status}, expected 400`);
+      }
+      const badMark = await raw('services/lists/mark', { list_id: list.id, watched: '1' });
+      assert(badMark.status === 400, `watched=1: HTTP ${badMark.status}, expected 400 (true/false only)`);
+      // HTML description, purified
+      const html = await post('services/lists/edit', { list_id: list.id, description: '<p><b>bold</b> text</p><script>x</script>', description_format: 'html' }, 'edit (html description)');
+      assert(html.success === true && html.list.description.includes('<b>bold</b>') && !html.list.description.includes('<script'), `html description: ${JSON.stringify(html.list.description)}`);
+      // watching
+      await post('services/lists/mark', { list_id: list.id, watched: 'true' }, 'mark watched');
+      let mine = (await query()).find(l => l.id === list.id);
+      assert(mine?.is_watched === true && mine.watchers === 1, `after mark: ${JSON.stringify(mine)}`);
+      // caches
+      const added = await post('services/lists/add_caches', { list_id: list.id, cache_codes: `${w.code}|${w.code}|OCZZZZZZ` }, 'add_caches');
+      assert(added.added_count === 1 && JSON.stringify(added.not_added) === JSON.stringify([{ cache_code: 'OCZZZZZZ', reason: 'not_found' }]), `add_caches: ${JSON.stringify(added)}`);
+      const again = await post('services/lists/add_caches', { list_id: list.id, cache_codes: w.code }, 'add_caches again');
+      assert(again.added_count === 0 && again.not_added?.[0]?.reason === 'already_on_list', `add_caches again: ${JSON.stringify(again)}`);
+      mine = (await query()).find(l => l.id === list.id);
+      assert(mine.caches_count === 1 && iso.test(mine.last_added), `query entry: ${JSON.stringify(mine)}`);
+      // the caches of a list come from the search
+      const found = okJson(await api.request('services/caches/search/all',
+        { list_ids: `${list.id}|999999999`, status: 'Available|Temporarily unavailable|Archived' }, { auth: 'hmac' }), 'search/all list_ids');
+      assert(JSON.stringify(found.results) === JSON.stringify([w.code]), `search list_ids: ${JSON.stringify(found)}`);
+      const anon = okJson(await api.request('services/caches/search/all',
+        { list_ids: String(list.id), status: 'Available|Temporarily unavailable|Archived' }, { auth: 'key' }), 'search/all list_ids without token');
+      assert(anon.results.length === 0, `a private list's caches without a token: ${JSON.stringify(anon)}`);
+      // owner_uuid: own only, for now
+      const other = await api.request('services/lists/query', { owner_uuid: '00000000-0000-0000-0000-000000000000' }, { auth: 'hmac' });
+      assert(other.status === 400, `query with another owner_uuid: HTTP ${other.status}, expected 400`);
+      const noOwner = await api.request('services/lists/query', {}, { auth: 'hmac' });
+      assert(noOwner.status === 400, `query without owner_uuid: HTTP ${noOwner.status}, expected 400`);
+      const edited = await post('services/lists/edit', { list_id: list.id, description: '', description_format: 'plaintext', password: 'pw' }, 'edit');
+      assert(edited.success && edited.list.description === '' && edited.list.password === 'pw' && edited.list.name === name, `edit: ${JSON.stringify(edited)}`);
+      await post('services/lists/mark', { list_id: list.id, watched: 'false' }, 'mark not watched');
+      const removed = await post('services/lists/remove_caches', { list_id: list.id, cache_codes: `${w.code}|OCZZZZZZ` }, 'remove_caches');
+      assert(removed.removed_count === 1 && JSON.stringify(removed.not_removed) === JSON.stringify([{ cache_code: 'OCZZZZZZ', reason: 'not_found' }]), `remove_caches: ${JSON.stringify(removed)}`);
+      const removedAgain = await post('services/lists/remove_caches', { list_id: list.id, cache_codes: w.code }, 'remove_caches again');
+      assert(removedAgain.removed_count === 0 && removedAgain.not_removed?.[0]?.reason === 'not_on_list', `remove_caches again: ${JSON.stringify(removedAgain)}`);
     } finally {
-      await post('services/lists/delete', { list_id: list.list_id }, 'lists/delete');
+      await post('services/lists/delete', { list_id: list.id }, 'lists/delete');
     }
-    const gone = await api.request('services/lists/get_caches', { list_id: String(list.list_id) }, { auth: 'hmac' });
-    assert(gone.status === 400, `deleted list: HTTP ${gone.status}, expected 400`);
-    return 'website name rules, query shape, escaped description, add/remove counts, update, delete';
+    const gone = await query();
+    assert(!gone.some(l => l.id === list.id), 'deleted list still in query');
+    const gone2 = await raw('services/lists/edit', { list_id: String(list.id), name });
+    assert(gone2.status === 400, `edit of a deleted list: HTTP ${gone2.status}, expected 400`);
+    return 'name rules as success=false, 400s, status words, plaintext/html description, mark, owner_uuid, ISO dates, owner/url, search list_ids, not_added/not_removed, delete';
   });
 
   await check('write: draftlogs/upload_fieldnotes (hybrid file)', async () => {
