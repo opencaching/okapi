@@ -12,7 +12,9 @@
         <p>Please note, that we <b>do not require</b> you to know - the
         <b>old_value</b> parameter is optional. However, if you don't provide
         it (or provide an obsolete value), then your <b>new_value</b> will be
-        appended to the current personal note instead of replacing it.</p>
+        appended to the current personal note instead of replacing it. The
+        appended text is separated from the current note by a blank line
+        (two line breaks); outer whitespace of both is trimmed.</p>
 
         <p>Current personal user notes for the geocache can be retrieved
         using the <b>my_notes</b> field in the
@@ -49,8 +51,8 @@
             <li>
                 <b>replaced</b> - boolean, if <b>true</b> then your
                 <b>new_value</b> had replaced the current user notes. If
-                <b>false</b> the the <b>new_value</b> been appended to the
-                current user notes.
+                <b>false</b> then your <b>new_value</b> has been appended to the
+                current user notes (see above).
             </li>
         </ul>
     </returns>
