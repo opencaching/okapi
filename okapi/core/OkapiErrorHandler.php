@@ -42,7 +42,7 @@ class OkapiErrorHandler
     public static function handle($severity, $message, $filename, $lineno)
     {
         if ($severity != E_DEPRECATED &&
-            error_reporting() > 0  // is 0 if suppressed by @ operator
+            (error_reporting() & $severity)  // not suppressed by @ operator
         ) {
             throw new \ErrorException($message, 0, $severity, $filename, $lineno);
         }
