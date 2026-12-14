@@ -1,0 +1,59 @@
+<xml>
+    <brief>Change a cache list</brief>
+    <infotags>ocde-specific</infotags>
+    <issue-id>627</issue-id>
+    <desc>
+        <p>Changes the name, description, status or password of one of the user's lists. Parameters
+        left out keep their current value; at least one is required. The same rules apply as on the
+        website's list form. Watching is changed with
+        <a href='%OKAPI:methodref:services/lists/mark%'>services/lists/mark</a>.</p>
+        <p>Values the user can fix (e.g. a name that is already taken) are not an error: the method
+        then returns <b>success</b> false and a message per parameter, and changes nothing. Invalid
+        requests (e.g. an unknown <b>status</b>) get HTTP 400, like elsewhere in OKAPI.</p>
+    </desc>
+    <req name='list_id'>
+        <p>The id of one of the user's lists, as returned by
+        <a href='%OKAPI:methodref:services/lists/query%'>services/lists/query</a>. Another user's list,
+        or one that no longer exists (e.g. deleted on the website), gives HTTP 400.</p>
+    </req>
+    <opt name='name'>
+        <p>The list's name, at most 80 characters, unique among the user's lists (as on the website).
+        A public list (status public or public_on_caches) needs a name of at least 10 characters;
+        this is also checked when only the status changes.</p>
+    </opt>
+    <opt name='description'>
+        <p>The new description, in the format given by <b>description_format</b>; an empty value
+        removes the description. It replaces the old one, also one written on the website.</p>
+    </opt>
+    <opt name='description_format'>
+        <p>Required with <b>description</b>: <b>html</b> or <b>plaintext</b>, as in
+        <a href='%OKAPI:methodargref:services/lists/create%'>services/lists/create</a>.</p>
+    </opt>
+    <opt name='status'>
+        <p>Who can see the list: <b>private</b>, <b>public</b> or <b>public_on_caches</b>, see
+        <a href='%OKAPI:methodargref:services/lists/create%'>services/lists/create</a>. Like on the
+        website, a list that becomes public loses its password.</p>
+    </opt>
+    <opt name='password'>
+        <p>Only for private lists, see
+        <a href='%OKAPI:methodargref:services/lists/create%'>services/lists/create</a>; an empty
+        value removes the password. A password for a public list is an invalid request (HTTP 400).</p>
+    </opt>
+    <opt name='langpref' default='en'>
+        <p>Pipe-separated list of ISO 639-1 language codes. This indicates the
+        order of preference in which language will be chosen for the
+        <b>messages</b>.</p>
+    </opt>
+    <common-format-params/>
+    <returns>
+        <p>A dictionary:</p>
+        <ul>
+            <li><b>success</b> - <b>true</b> if the changes were saved, <b>false</b> if a value was
+            not acceptable (nothing was changed),</li>
+            <li><b>messages</b> - a dictionary of the parameters that were not acceptable, each with a
+            plain-text explanation for the user; empty on success,</li>
+            <li><b>list</b> - the list as it is now, as one entry of
+            <a href='%OKAPI:methodref:services/lists/query%'>services/lists/query</a>.</li>
+        </ul>
+    </returns>
+</xml>

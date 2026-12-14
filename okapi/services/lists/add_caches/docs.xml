@@ -3,7 +3,7 @@
     <infotags>ocde-specific</infotags>
     <issue-id>627</issue-id>
     <desc>
-        <p>Puts caches on one of the user's lists. Like on the website, only caches the user can see are added (the ones OKAPI shows: Available, Temporarily unavailable, Archived). Unknown codes and caches already on the list are skipped, so sending the same request twice is harmless.</p>
+        <p>Puts caches on one of the user's lists. Like on the website, only caches the user can see are added: the ones OKAPI shows (Available, Temporarily unavailable, Archived, and the user's own unpublished caches). Other codes and caches already on the list are skipped and reported in <b>not_added</b>, so sending the same request twice is harmless.</p>
     </desc>
     <req name='list_id'>
         <p>The id of one of the user's lists, as returned by
@@ -15,6 +15,18 @@
     </req>
     <common-format-params/>
     <returns>
-        <p>A dictionary with <b>added_count</b>, the number of caches added.</p>
+        <p>A dictionary:</p>
+        <ul>
+            <li><b>added_count</b> - the number of caches added,</li>
+            <li><b>not_added</b> - a list of dictionaries, one per code that was not added, with its
+            <b>cache_code</b> and the <b>reason</b>:
+            <ul>
+                <li><b>not_found</b> - no cache with this code, or one that OKAPI doesn't show to
+                the user (e.g. locked),</li>
+                <li><b>already_on_list</b> - the cache is on the list already.</li>
+            </ul>
+            More reasons may be added in the future, so be prepared for unknown ones. Codes given
+            twice in one request count once.</li>
+        </ul>
     </returns>
 </xml>

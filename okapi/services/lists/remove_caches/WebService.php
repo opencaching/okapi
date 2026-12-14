@@ -19,21 +19,35 @@ class WebService
     public static function call(OkapiRequest $request)
     {
         ListsCommon::require_lists();
-        $list_id = ListsCommon::own_list_id($request->get_parameter('list_id'), $request->token->user_id);
+        $user_id = $request->token->user_id;
+        $list_id = ListsCommon::own_list_id($request->get_parameter('list_id'), $user_id);
         $codes = ListsCommon::parse_codes($request->get_parameter('cache_codes'));
 
-        // Codes that are not on the list are skipped; removed_count says how many were removed.
-        $ids = ListsCommon::cache_ids($codes, false);
+        // Every code that is not removed is reported with its reason. A cache on the list is
+        // removed even if OKAPI no longer shows it (e.g. locked since it was added); one that is not
+        // on the list and that OKAPI doesn't show is not_found, as if it didn't exist.
+        $found = ListsCommon::find_caches($codes, $user_id);
         $removed = 0;
-        if (count($ids) > 0) {
-            $removed = Db::execute("
+        $not_removed = array();
+        foreach ($codes as $code) {
+            if (!isset($found[$code])) {
+                $not_removed[] = array('cache_code' => $code, 'reason' => 'not_found');
+                continue;
+            }
+            $n = Db::execute("
                 delete from cache_list_items
                 where cache_list_id = '".Db::escape_string($list_id)."'
-                  and cache_id in ('".implode("','", array_map('intval', $ids))."')
+                  and cache_id = '".Db::escape_string($found[$code][0])."'
             ");
+            if ($n > 0)
+                $removed += $n;
+            elseif ($found[$code][1])
+                $not_removed[] = array('cache_code' => $code, 'reason' => 'not_on_list');
+            else
+                $not_removed[] = array('cache_code' => $code, 'reason' => 'not_found');
         }
 
-        $result = array('removed_count' => (int)$removed);
+        $result = array('removed_count' => $removed, 'not_removed' => $not_removed);
         return Okapi::formatted_response($request, $result);
     }
 }
