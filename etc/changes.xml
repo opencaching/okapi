@@ -23,6 +23,36 @@
 
     -->
     <changes>
+        <change commit="da7e2951" version="2053" time="2026-12-14T08:12:41+0100" type="enhancement">
+            Owners manage their caches from an app:
+            <a href="services/caches/create.html">services/caches/create</a> and
+            <a href="services/caches/update.html">services/caches/update</a> (OCDE)
+            create a cache (published now, later, or not yet) and change its listing
+            by the website's rules;
+            <a href="services/caches/archive.html">services/caches/archive</a>,
+            <a href="services/caches/disable.html">services/caches/disable</a> and
+            <a href="services/caches/enable.html">services/caches/enable</a> change
+            its status with a status log (all installations).
+            <a href="services/apisrv/installation.html">services/apisrv/installation</a>
+            reports <i>has_cache_editing</i>.
+        </change>
+        <change commit="07606aab" version="2052" time="2026-12-02T12:12:54+0100" type="bugfix">
+            <a href="services/logs/submit.html">services/logs/submit</a>: log
+            passwords with non-ASCII letters (e.g. &#196;PFEL) are now compared
+            case-insensitively too.
+        </change>
+        <change commit="3c028213" version="2049" time="2026-12-02T11:12:37+0100" type="other">
+            Site admins: OKAPI's error reports by mail contain only a short list of
+            request headers (no cookies) and no credentials from the request URI.
+        </change>
+        <change commit="a5855d09" version="2048" time="2026-12-02T11:12:32+0100" type="bugfix">
+            Site admins: the version OKAPI reports (<i>okapi_git_revision</i> in
+            <a href="services/apisrv/installation.html">services/apisrv/installation</a>)
+            now comes from what Composer installed, and the method index no longer
+            goes stale after an update (every OKAPI page answered HTTP 500 after an
+            update with an old version file). The VERSION_FILE setting is needed only
+            for installations without Composer.
+        </change>
         <change commit="b1c0ed77" version="2034" time="2026-11-30T09:11:00+0100" type="enhancement">
             Geocache lists (OCDE): the new methods
             <a href="services/lists/query.html">services/lists/query</a>,
