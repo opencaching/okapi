@@ -566,7 +566,9 @@ class SearchAssistant
         {
             if (strlen($tmp) > 100)
                 throw new InvalidParam('name', "Maximum length of 'name' parameter is 100 characters");
-            $tmp = str_replace("*", "%", str_replace("%", "%%", $tmp));
+            # "*" and "_" are the documented wildcards. A literal "%" (and the
+            # escape character "\") must match themselves in LIKE.
+            $tmp = str_replace("*", "%", str_replace(array("\\", "%"), array("\\\\", "\\%"), $tmp));
             $where_conds[] = "caches.name LIKE '".Db::escape_string($tmp)."'";
         }
 

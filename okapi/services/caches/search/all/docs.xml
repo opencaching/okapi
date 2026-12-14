@@ -63,6 +63,9 @@
             <li>underscore ("_") will match any single character.</li>
         </ul>
 
+        <p>Every other character, the percent sign ("%") included, matches
+        only itself.</p>
+
         <p>Name matching is case-insensitive. Maximum length for the
         <b>name</b> parameter is 100 characters.</p>
 
