@@ -493,6 +493,9 @@ if (write) {
     return 'website name rules, query shape, escaped description, add/remove counts, update, delete';
   });
 
+  // longer than the 255 characters field_note.text had on older opencaching.de installations
+  const LONG_NOTE = 'Lange Notiz aus dem Feld.\n' + 'Viel Text, der nicht verloren gehen darf. '.repeat(14);
+
   await check('write: draftlogs/upload_fieldnotes (hybrid file)', async () => {
     needCache();
     if (!ctx.installation?.has_draft_logs) skip('installation has no has_draft_logs');
@@ -502,6 +505,7 @@ if (write) {
       [w.code, 'Found it', 'Grüße, Straße ß', true],
       [w.code, 'Write note', "Zeile 1\nZeile 2 mit 'Zitat' <3", true],
       [w.code, 'Needs Maintenance', 'Logbuch voll', true],
+      [w.code, 'Write note', LONG_NOTE, true],
       ['OP1234', 'Found it', 'Dzięki', false],
     ];
     const content = records.map(([code, type, text], i) => `${code},2024-05-01T10:2${i}:00Z,${type},"${text}"`).join('\n') + '\n';
@@ -523,8 +527,12 @@ if (write) {
     const drafts = await q();
     assert(drafts.length === w.draftIds.length, `query returns ${drafts.length} drafts, expected ${w.draftIds.length}`);
     const got = drafts.map(d => `${d.type}${d.needs_maintenance2 ? '+NM' : ''}`).join(', ');
-    assert(got === "Found it, Comment, Comment+NM", `types are ${got}`);
+    assert(got === "Found it, Comment, Comment+NM, Comment", `types are ${got}`);
     assert(drafts[1].comment === "Zeile 1<br />\nZeile 2 mit 'Zitat' &lt;3", `comment is ${JSON.stringify(drafts[1].comment)}`);
+    // the long note is whole where the column takes it, else shortened to exactly 255 characters of its start
+    const longHtml = LONG_NOTE.replace('\n', '<br />\n'), long = drafts[3].comment;
+    const whole = long === longHtml;
+    assert(whole || ([...long].length === 255 && longHtml.startsWith(long)), `long note: ${[...long].length} chars, ${JSON.stringify(long.slice(0, 60))}…`);
     const del = await post('services/draftlogs/delete', { draft_ids: [...w.draftIds, '999999999'].join('|') }, 'draftlogs/delete');
     assert(del.success === true, 'success is not true');
     assert([...del.deleted_draft_ids].sort().join() === [...w.draftIds].sort().join(), `deleted ${JSON.stringify(del.deleted_draft_ids)}`);
@@ -532,7 +540,7 @@ if (write) {
     assert((await q()).length === 0, 'drafts still there after delete');
     const bad = await api.request('services/draftlogs/delete', { draft_ids: 'abc' }, { auth: 'hmac', method: 'POST' });
     assert(bad.status === 400, `invalid draft_ids: HTTP ${bad.status}, expected 400`);
-    return `${got}; deleted, unknown ID reported, invalid ID rejected`;
+    return `${got}; long note ${whole ? 'whole' : 'shortened to 255'}; deleted, unknown ID reported, invalid ID rejected`;
   });
 
   await check('write: logs/submit, edit, delete', async () => {

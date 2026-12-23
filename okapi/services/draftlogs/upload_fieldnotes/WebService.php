@@ -29,8 +29,9 @@ class WebService
         'needs maintenance' => 1000,  # a note with "needs maintenance" set
     ];
 
-    # field_note.text is varchar(255)
-    const MAX_TEXT_LENGTH = 255;
+    # field_note.text was varchar(255) for years; opencaching.de widens it to longtext.
+    # The text is shortened only where the column needs it (see max_text_length).
+    const MAX_TEXT_LENGTH_FALLBACK = 255;
 
     public static function options()
     {
@@ -121,7 +122,7 @@ class WebService
             $type        = $n['type'];
             $user_id     = $request->token->user_id;
             $geocache_id = $geocache['internal_id'];
-            $text        = self::to_html($n['log'], self::MAX_TEXT_LENGTH);
+            $text        = self::to_html($n['log'], self::max_text_length());
 
             Db::query("
                 insert into field_note (
@@ -249,6 +250,18 @@ class WebService
     // Unlike the website, also escape <, > and &, so the text shows as written.
     // If the result is too long for the column, use the longest prefix of the
     // plain text (not of the HTML) that fits, so no tag or entity is cut in half.
+
+    /** How many characters field_note.text takes on this installation (255 if unknown). */
+    private static function max_text_length()
+    {
+        static $length = null;
+        if ($length === null) {
+            $length = Db::field_length('field_note', 'text');
+            if ($length <= 0)
+                $length = self::MAX_TEXT_LENGTH_FALLBACK;
+        }
+        return $length;
+    }
 
     private static function to_html($text, $max_length)
     {

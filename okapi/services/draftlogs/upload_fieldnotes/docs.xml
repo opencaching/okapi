@@ -34,7 +34,9 @@
             Records with other log types are silently skipped.</li>
             <li><b>Log Text</b> - may span multiple lines and contain quote characters.
             It is stored as HTML (line breaks become &lt;br /&gt;), as the website's own
-            field notes upload does, and shortened to 255 characters.</li>
+            field notes upload does. If the installation's database limits the length
+            of a draft's text (255 characters on older opencaching.de installations), the text
+            is shortened to fit.</li>
         </ol>
         <p>Character encoding is detected automatically. Supported encodings: UTF-8
         (with or without BOM), UTF-16LE (with or without BOM), UTF-16BE (with BOM).
