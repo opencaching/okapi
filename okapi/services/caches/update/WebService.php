@@ -22,7 +22,7 @@ class WebService
     private static $fields = [
         'cache_name', 'latitude', 'longitude', 'difficulty', 'terrain', 'size2', 'passwd',
         'short_description', 'description', 'hint2',
-        'alt_wpts', 'add_alt_wpts', 'remove_alt_wpts',
+        'alt_wpts', 'add_alt_wpts', 'remove_alt_wpts', 'publish',
     ];
 
     public static function call(OkapiRequest $request)
@@ -130,6 +130,24 @@ class WebService
             }
         }
 
+        # Publishing a geocache that is not published yet, with the choices and
+        # date rules of create. A published geocache stays published: 'now'
+        # changes nothing there, the other choices are refused.
+        $publish_sets = [];
+        if ($p['publish'] !== null) {
+            if ($cache['status'] == 5) {
+                list($status, $activation_date) = CacheEditCommon::parse_publication(
+                    $request, $cache['type'] == Okapi::cache_type_name2id('Event'), $cache['date_hidden']);
+                if ($status != 5 || $activation_date !== $cache['date_activate']) {
+                    $publish_sets[] = "status = '".Db::escape_string($status)."'";
+                    $publish_sets[] = "date_activate = ".($activation_date === null ? "null" : "'".Db::escape_string($activation_date)."'");
+                    $changed[] = 'publish';
+                }
+            } elseif ($p['publish'] !== 'now') {
+                throw new InvalidParam('publish', 'This geocache is already published.');
+            }
+        }
+
         # Waypoints. Names refer to the waypoints as they were before this call,
         # as returned by services/caches/geocache (alt_wpts).
         $replace = $p['alt_wpts'] !== null ? CacheEditCommon::parse_waypoints('alt_wpts', $p['alt_wpts']) : null;
@@ -172,6 +190,14 @@ class WebService
                     and id in (".implode(',', array_map('intval', $remove_ids)).")
                 ");
             CacheEditCommon::insert_waypoints($cache_id, $add);
+            if ($publish_sets) {
+                # Last, with the listing complete, as the website's editcache.php
+                # and its publish_caches cronjob do it: the database triggers set
+                # the publication date, notify the users watching the area and
+                # record the status change for this user.
+                Db::execute("set @STATUS_CHANGE_USER_ID = '".Db::escape_string($request->token->user_id)."'");
+                Db::execute("update caches set ".implode(', ', $publish_sets)." where cache_id = '".Db::escape_string($cache_id)."'");
+            }
             Db::execute("commit");
         } catch (\Exception $e) {
             Db::execute("rollback");

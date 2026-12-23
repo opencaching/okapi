@@ -47,7 +47,7 @@ class CacheEditCommon
             throw new InvalidParam('cache_code', 'cache_code is mandatory.');
         $cache = Db::select_row("
             select cache_id, user_id, wp_oc, status, name, latitude, longitude,
-                difficulty, terrain, size, logpw, default_desclang
+                difficulty, terrain, size, logpw, default_desclang, type, date_hidden, date_activate
             from caches
             where wp_oc = '".Db::escape_string($cache_code)."'
         ");
@@ -59,6 +59,47 @@ class CacheEditCommon
     }
 
     /** Non-empty text of at most the column's length. */
+    /**
+     * The publish, activate_on and activate_hour parameters, as the choices of
+     * the website's forms: now, later (at a given day and full hour; the
+     * website publishes it then), or not now (status 5, not published).
+     * Returns [status, date_activate or null].
+     *
+     * The website's date rules (newcache.php, editcache.php): when published
+     * now or later, an event must not be before its publication, and any other
+     * cache must be hidden by then. The website compares the day of
+     * date_hidden (0:00) with the time of publication (now, or 0:00 of the
+     * activation day).
+     */
+    public static function parse_publication(OkapiRequest $request, $is_event, $date_hidden)
+    {
+        $publish = $request->get_parameter('publish') ?: 'now';
+        if (!in_array($publish, ['now', 'later', 'notnow']))
+            throw new InvalidParam('publish', "Must be 'now', 'later' or 'notnow'.");
+        $activation_date = null;
+        if ($publish == 'later') {
+            $activate_on = $request->get_parameter('activate_on');
+            $a = $activate_on ? \DateTime::createFromFormat('!Y-m-d', $activate_on) : false;
+            if (!$a || $a->format('Y-m-d') !== $activate_on)
+                throw new InvalidParam('activate_on', "With publish=later, a date like '2026-11-01' is mandatory.");
+            $activate_hour = $request->get_parameter('activate_hour') ?: '0';
+            if (!ctype_digit((string)$activate_hour) || $activate_hour > 23)
+                throw new InvalidParam('activate_hour', 'Must be a full hour, 0 to 23.');
+            $activation_date = sprintf('%s %02d:00:00', $activate_on, $activate_hour);
+        }
+
+        if ($publish != 'notnow') {
+            $hidden_ts = strtotime(substr($date_hidden, 0, 10).' 00:00:00');
+            $publish_ts = ($publish == 'later') ? strtotime($activate_on.' 00:00:00') : time();
+            if ($is_event && $hidden_ts < $publish_ts)
+                throw new InvalidParam('date_hidden', 'The event must happen after publish.');
+            if (!$is_event && $hidden_ts > $publish_ts)
+                throw new InvalidParam('date_hidden', 'The cache must be hidden before publish.');
+        }
+        $status = ($publish == 'now') ? Okapi::cache_status_name2id('Available') : 5;
+        return [$status, $activation_date];
+    }
+
     public static function parse_text($param, $value, $table, $column, $may_be_empty)
     {
         $value = trim($value);

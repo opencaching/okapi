@@ -323,7 +323,8 @@ if (write) {
   });
 
   // Listings sent unpublished, to be finished on the website: any cache type.
-  // Unpublished caches can't be archived through OKAPI, so each run leaves these behind.
+  // Unpublished caches can't be archived, so each run leaves these behind (the next
+  // check publishes and archives the first one).
   await check('write: caches/create, not published (Traditional, Multi, Quiz)', async () => {
     needToken();
     if (!ctx.installation?.has_cache_editing) skip('installation has no has_cache_editing');
@@ -351,6 +352,7 @@ if (write) {
       assert(Number(own.terrain) === 2 && own.owner.uuid === ctx.user?.uuid, `${type}: owner reads ${JSON.stringify(own)}`);
       codes.push(j.cache_code);
     }
+    w.unpublished = codes;
     // client_id: a repetition names the first cache; two at once make one cache; a bad id is refused
     const again = await post('services/caches/create', unpublished('Traditional', 0, { client_id: clientId }), 'caches/create repeated');
     assert(again.cache_code === codes[0], `repeated client_id made ${again.cache_code}, expected ${codes[0]}`);
@@ -379,6 +381,59 @@ if (write) {
       { auth: 'hmac' }), 'search/all status=Unpublished, other owners');
     assert(others.results.length === 0, `status=Unpublished returns caches of other users: ${others.results}`);
     return `${codes.join(', ')}; only the owner reads them (status Unpublished), client_id repeated + two at once give one cache, bad id refused, update works, status log refused, searchable with status=Unpublished by the owner only`;
+  });
+
+  await check('write: caches/update publish', async () => {
+    needToken();
+    if (!ctx.installation?.has_cache_editing) skip('installation has no has_cache_editing');
+    if (!w.unpublished) skip('no unpublished test cache');
+    const code = w.unpublished[0];
+    const publish = (params, cacheCode = code) => api.request('services/caches/update', { cache_code: cacheCode, publish: 'now', ...params },
+      { auth: 'hmac', method: 'POST' });
+    const day = n => new Date(Date.now() + n * 86400e3).toISOString().slice(0, 10);
+    // later: stays unpublished, with the time the website publishes it
+    const status = async () => okJson(await api.request('services/caches/geocache', { cache_code: code, fields: 'status' },
+      { auth: 'hmac' }), 'geocache status').status;
+    const later = okJson(await publish({ publish: 'later', activate_on: day(7), activate_hour: '9' }), 'caches/update publish=later');
+    assert(later.changed.join() === 'publish' && await status() === 'Unpublished', `later: ${JSON.stringify(later)}`);
+    const same = okJson(await publish({ publish: 'later', activate_on: day(7), activate_hour: '9' }), 'caches/update publish=later again');
+    assert(same.changed.length === 0, `the same time again changed ${same.changed}`);
+    // notnow: the time is removed again
+    const notnow = okJson(await publish({ publish: 'notnow' }), 'caches/update publish=notnow');
+    assert(notnow.changed.join() === 'publish' && await status() === 'Unpublished', `notnow: ${JSON.stringify(notnow)}`);
+    for (const [what, extra] of [
+      ['unknown publish choice', { publish: 'soon' }],
+      ['publish=later without a date', { publish: 'later' }],
+    ]) {
+      const r = await publish(extra);
+      assert(r.status === 400, `${what}: HTTP ${r.status}, expected 400`);
+    }
+    // the website's date rule: a cache hidden tomorrow can't be published today
+    const future = await post('services/caches/create', {
+      cache_name: `okapi-test ${stamp} hidden tomorrow`, cache_type: 'Traditional',
+      latitude: lat, longitude: (Number(lon) + 0.006).toFixed(6), date_hidden: day(1),
+      difficulty: '1', terrain: '1', size2: 'small', country: 'DE', publish: 'notnow',
+    }, 'caches/create hidden tomorrow');
+    const early = await publish({}, future.cache_code);
+    assert(early.status === 400 && /hidden before publish/.test(early.text), `hidden tomorrow, published now: HTTP ${early.status}`);
+    // now, together with a listing change: available to everyone
+    const now = okJson(await publish({ hint2: 'published with this hint' }), 'caches/update publish=now');
+    assert(now.changed.join() === 'hint2,publish', `now: ${JSON.stringify(now)}`);
+    const anon = okJson(await api.request('services/caches/geocache', { cache_code: code, fields: 'code|status' }, { auth: 'key' }),
+      'geocache published, anonymous');
+    assert(anon.status === 'Available', `anonymous reads status '${anon.status}'`);
+    // published: now changes nothing, the other choices are refused
+    const again = okJson(await publish({}), 'caches/update publish=now on a published cache');
+    assert(again.changed.length === 0, `now again changed ${again.changed}`);
+    const back = await publish({ publish: 'notnow' });
+    assert(back.status === 400 && /already published/.test(back.text), `published, then notnow: HTTP ${back.status}`);
+    // tidy up: the published test cache is archived. OCDE records one status change
+    // per cache and second (cache_status_modified), so not in the same second.
+    await new Promise(r => setTimeout(r, 1100));
+    const arch = okJson(await api.request('services/caches/archive', { cache_code: code, comment: '' },
+      { auth: 'hmac', method: 'POST' }), 'caches/archive');
+    assert(arch.success, `archive: ${JSON.stringify(arch)}`);
+    return `${code}: later (twice: no change), notnow, now with a hint (Available to everyone), now again (no change), archived; refused: 2 bad parameters, hidden tomorrow (${future.cache_code}), notnow when published`;
   });
 
   await check('write: caches/update', async () => {
