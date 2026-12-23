@@ -861,4 +861,20 @@ class View
             # index already exists on all sites but OC.DE
         }
     }
+
+    private static function ver128()
+    {
+        # services/caches/create: a repeated request with the same client_id
+        # answers with the geocache created first.
+        Db::execute("
+            CREATE TABLE okapi_cache_creations (
+                consumer_key varchar(20) charset ascii collate ascii_bin NOT NULL,
+                user_id int(10) NOT NULL,
+                client_id varchar(64) charset ascii collate ascii_bin NOT NULL,
+                cache_id int(10) NOT NULL,
+                created_at datetime NOT NULL,
+                PRIMARY KEY (consumer_key, user_id, client_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8
+        ");
+    }
 }

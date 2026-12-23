@@ -104,6 +104,14 @@
         no way to hide one. A <b>final</b> waypoint gives the final location
         away: don't send one unless that is what the owner wants.</p>
     </opt>
+    <opt name='client_id'>
+        <p>An identifier your application makes once for each new geocache (e.g. a
+        UUID; up to 64 letters, digits and <b>. _ : -</b>) and sends again with every
+        repetition of this request. If a geocache was already created with it (by the
+        same user through your application), nothing new is created and the answer
+        names that geocache, so a repetition after a lost answer never makes a second
+        one. Without it, every request creates a geocache.</p>
+    </opt>
     <common-format-params/>
     <returns>
         <p>A dictionary:</p>

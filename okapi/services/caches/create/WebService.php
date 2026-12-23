@@ -24,6 +24,26 @@ class WebService
         CacheEditCommon::require_cache_editing();
 
         $user_id = $request->token->user_id;
+        $consumer_key = $request->consumer->key;
+
+        # The same client_id again (e.g. after a lost answer): the geocache
+        # created first, nothing new.
+        $client_id = $request->get_parameter('client_id');
+        if ($client_id !== null) {
+            if (!preg_match('/^[A-Za-z0-9._:-]{1,64}$/', $client_id))
+                throw new InvalidParam('client_id', 'Up to 64 letters, digits and . _ : -');
+            $earlier = self::created_before($consumer_key, $user_id, $client_id);
+            if ($earlier !== null)
+                return self::response($request, $earlier);
+            # its geocache is gone: the client_id is free again
+            Db::execute("
+                delete from okapi_cache_creations
+                where
+                    consumer_key = '".Db::escape_string($consumer_key)."'
+                    and user_id = '".Db::escape_string($user_id)."'
+                    and client_id = '".Db::escape_string($client_id)."'
+            ");
+        }
 
         # Required parameters
 
@@ -172,6 +192,30 @@ class WebService
                 select wp_oc from caches where cache_id = '".Db::escape_string($cache_id)."'
             ");
 
+            if ($client_id !== null) {
+                # A request with the same client_id running at the same time waits
+                # here for this transaction; the one that comes second takes back
+                # its geocache and answers with the first one.
+                $claimed = Db::execute("
+                    insert ignore into okapi_cache_creations
+                        (consumer_key, user_id, client_id, cache_id, created_at)
+                    values (
+                        '".Db::escape_string($consumer_key)."',
+                        '".Db::escape_string($user_id)."',
+                        '".Db::escape_string($client_id)."',
+                        '".Db::escape_string($cache_id)."',
+                        now()
+                    )
+                ");
+                if (!$claimed) {
+                    Db::execute("rollback");
+                    $earlier = self::created_before($consumer_key, $user_id, $client_id);
+                    if ($earlier === null)
+                        throw new InvalidParam('client_id', 'Already used for a geocache that no longer exists.');
+                    return self::response($request, $earlier);
+                }
+            }
+
             Db::execute("
                 insert into cache_desc
                     (cache_id, language, `desc`, desc_html, hint, short_desc,
@@ -196,6 +240,25 @@ class WebService
             throw $e;
         }
 
+        return self::response($request, $cache_code);
+    }
+
+    /** Code of the geocache created earlier with this client_id, or null. */
+    private static function created_before($consumer_key, $user_id, $client_id)
+    {
+        return Db::select_value("
+            select c.wp_oc
+            from okapi_cache_creations cc
+            join caches c on c.cache_id = cc.cache_id
+            where
+                cc.consumer_key = '".Db::escape_string($consumer_key)."'
+                and cc.user_id = '".Db::escape_string($user_id)."'
+                and cc.client_id = '".Db::escape_string($client_id)."'
+        ");
+    }
+
+    private static function response(OkapiRequest $request, $cache_code)
+    {
         $result = array(
             'cache_code' => $cache_code,
             'url' => Settings::get('SITE_URL')."viewcache.php?wp=".$cache_code,

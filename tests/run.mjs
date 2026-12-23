@@ -328,13 +328,16 @@ if (write) {
     needToken();
     if (!ctx.installation?.has_cache_editing) skip('installation has no has_cache_editing');
     const codes = [];
+    const unpublished = (type, i, extra = {}) => ({
+      cache_name: `okapi-test ${stamp} ${type} unpublished`, cache_type: type,
+      latitude: lat, longitude: (Number(lon) + 0.001 * (i + 1)).toFixed(6),
+      difficulty: '3', terrain: '1.5', size2: 'small', country: 'DE', publish: 'notnow',
+      description: 'Finished on the website.', ...extra,
+    });
+    const clientId = `okapi-test-${stamp}`.replace(/[^A-Za-z0-9._:-]/g, '-');
     for (const [i, type] of ['Traditional', 'Multi', 'Quiz'].entries()) {
-      const j = await post('services/caches/create', {
-        cache_name: `okapi-test ${stamp} ${type} unpublished`, cache_type: type,
-        latitude: lat, longitude: (Number(lon) + 0.001 * (i + 1)).toFixed(6),
-        difficulty: '3', terrain: '1.5', size2: 'small', country: 'DE', publish: 'notnow',
-        description: 'Finished on the website.',
-      }, `caches/create ${type}`);
+      const j = await post('services/caches/create', unpublished(type, i, i === 0 ? { client_id: clientId } : {}),
+        `caches/create ${type}`);
       assert(j.cache_code, `${type}: no cache_code: ${JSON.stringify(j)}`);
       // only the owner sees it
       const anon = await api.request('services/caches/geocache', { cache_code: j.cache_code, fields: 'code' }, { auth: 'key' });
@@ -348,6 +351,15 @@ if (write) {
       assert(Number(own.terrain) === 2 && own.owner.uuid === ctx.user?.uuid, `${type}: owner reads ${JSON.stringify(own)}`);
       codes.push(j.cache_code);
     }
+    // client_id: a repetition names the first cache; two at once make one cache; a bad id is refused
+    const again = await post('services/caches/create', unpublished('Traditional', 0, { client_id: clientId }), 'caches/create repeated');
+    assert(again.cache_code === codes[0], `repeated client_id made ${again.cache_code}, expected ${codes[0]}`);
+    const pair = await Promise.all([0, 1].map(() => post('services/caches/create',
+      unpublished('Traditional', 3, { client_id: `${clientId}-pair` }), 'caches/create at once')));
+    assert(pair[0].cache_code === pair[1].cache_code, `two at once made ${pair[0].cache_code} and ${pair[1].cache_code}`);
+    const badId = await api.request('services/caches/create', unpublished('Traditional', 4, { client_id: 'not ok' }),
+      { auth: 'hmac', method: 'POST' });
+    assert(badId.status === 400, `client_id with a space: HTTP ${badId.status}, expected 400`);
     // a status log would publish it past the website's rules: refused
     const st = okJson(await api.request('services/logs/submit', { cache_code: codes[0], logtype: 'Ready to search', comment: '' },
       { auth: 'hmac', method: 'POST' }), 'logs/submit status log on an unpublished cache');
@@ -366,7 +378,7 @@ if (write) {
     const others = okJson(await api.request('services/caches/search/all', { owner_uuid: '-' + ctx.user.uuid, status: 'Unpublished', limit: '500' },
       { auth: 'hmac' }), 'search/all status=Unpublished, other owners');
     assert(others.results.length === 0, `status=Unpublished returns caches of other users: ${others.results}`);
-    return `${codes.join(', ')}; only the owner reads them (status Unpublished), update works, status log refused, searchable with status=Unpublished by the owner only`;
+    return `${codes.join(', ')}; only the owner reads them (status Unpublished), client_id repeated + two at once give one cache, bad id refused, update works, status log refused, searchable with status=Unpublished by the owner only`;
   });
 
   await check('write: caches/update', async () => {
