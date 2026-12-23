@@ -59,7 +59,8 @@ It works on its own test cache, so it touches no one else's data:
    again change nothing; invalid values are refused
 3. `caches/save_user_coords`: set, read back via `saved_value` and `user_coords`, remove
 4. `caches/save_personal_notes`: set, read back, clear
-5. `lists/*`: create, add the cache, get, remove, delete the list
+5. `lists/*`: create, edit, mark, add the cache, find it with the search filter
+   `list_ids`, remove, delete the list
    (only when `has_lists` is set)
 6. `draftlogs/upload_fieldnotes` with one hybrid file (UTF-16LE, GC log type names,
    records of other platforms), then `draftlogs/query` and `draftlogs/delete`

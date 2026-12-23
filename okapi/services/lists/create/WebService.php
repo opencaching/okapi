@@ -2,7 +2,9 @@
 
 namespace okapi\services\lists\create;
 
+use Exception;
 use okapi\core\Db;
+use okapi\core\Exception\InvalidParam;
 use okapi\core\Okapi;
 use okapi\core\Request\OkapiRequest;
 use okapi\services\lists\ListsCommon;
@@ -21,15 +23,36 @@ class WebService
         ListsCommon::require_lists();
         $user_id = $request->token->user_id;
 
-        $status = $request->get_parameter('list_status');
+        // Invalid requests: HTTP 400.
+        $status = $request->get_parameter('status');
         $status = ($status === null) ? 0 : ListsCommon::parse_status($status);
-        $name = trim((string)$request->get_parameter('list_name'));
-        ListsCommon::check_name($name, $status, $user_id);
-        $description = ListsCommon::description_html((string)$request->get_parameter('list_description'));
+        $name = trim((string)$request->get_parameter('name'));
+        $description = $request->get_parameter('description');
+        $description = ($description === null) ? '' : ListsCommon::description_to_store($description, $request->get_parameter('description_format'));
         // The website keeps a password only for private lists (it lets others open the list).
-        $password = ($status == 0) ? ListsCommon::check_password((string)$request->get_parameter('list_password')) : '';
-        $watch = $request->get_parameter('list_watch');
-        $watch = ($watch === null) ? false : ListsCommon::parse_bool('list_watch', $watch);
+        $password = $request->get_parameter('password');
+        if ($password !== null && $password !== '' && $status != 0)
+            throw new InvalidParam('password', 'Only private lists have a password.');
+        $password = (string)$password;
+
+        // What the user can fix: success false, with a message per parameter.
+        $langpref = $request->get_parameter('langpref');
+        Okapi::gettext_domain_init(explode('|', $langpref ? $langpref : 'en'));
+        try {
+            $messages = array();
+            $problem = ListsCommon::name_problem($name, $status, $user_id);
+            if ($problem !== null) $messages['name'] = $problem;
+            $problem = ListsCommon::password_problem($password);
+            if ($problem !== null) $messages['password'] = $problem;
+            Okapi::gettext_domain_restore();
+        } catch (Exception $e) {
+            Okapi::gettext_domain_restore();
+            throw $e;
+        }
+        if (count($messages) > 0) {
+            $result = array('success' => false, 'messages' => $messages, 'list' => null);
+            return Okapi::formatted_response($request, $result);
+        }
 
         // uuid, date_created and last_modified are set by OCDE's triggers. description and password
         // are NOT NULL without a default.
@@ -44,14 +67,8 @@ class WebService
             )
         ");
         $list_id = (int)Db::last_insert_id();
-        if ($watch) {
-            Db::execute("
-                insert ignore into cache_list_watches (cache_list_id, user_id)
-                values ('".Db::escape_string($list_id)."', '".Db::escape_string($user_id)."')
-            ");
-        }
 
-        $result = array('list_id' => $list_id);
+        $result = array('success' => true, 'messages' => array(), 'list' => ListsCommon::get_list($user_id, $list_id));
         return Okapi::formatted_response($request, $result);
     }
 }
