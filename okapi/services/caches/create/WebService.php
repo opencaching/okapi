@@ -35,13 +35,16 @@ class WebService
             $earlier = self::created_before($consumer_key, $user_id, $client_id);
             if ($earlier !== null)
                 return self::response($request, $earlier);
-            # its geocache is gone: the client_id is free again
+            # If its geocache is gone, the client_id is free again. Only such a row
+            # is deleted: one that a request at the same time is still creating
+            # (not visible above) keeps its geocache.
             Db::execute("
                 delete from okapi_cache_creations
                 where
                     consumer_key = '".Db::escape_string($consumer_key)."'
                     and user_id = '".Db::escape_string($user_id)."'
                     and client_id = '".Db::escape_string($client_id)."'
+                    and cache_id not in (select cache_id from caches)
             ");
         }
 
