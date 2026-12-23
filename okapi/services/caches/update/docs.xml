@@ -6,10 +6,11 @@
         <p>The owner changes the listing of their geocache. Only the parameters
         given are changed; a value equal to the stored one changes nothing, so a
         client may send back all fields it has read.</p>
-        <p>This method does not change the status (use
+        <p>With <b>publish</b>, the same call publishes a geocache that is not
+        published yet. Other status changes are made with
         <a href="%OKAPI:methodref:services/caches/archive%">services/caches/archive</a>,
         <a href="%OKAPI:methodref:services/caches/disable%">disable</a> and
-        <a href="%OKAPI:methodref:services/caches/enable%">enable</a>).</p>
+        <a href="%OKAPI:methodref:services/caches/enable%">enable</a>.</p>
         <p>This method is only available on installations that support cache editing.
         Check the <b>has_cache_editing</b> field in
         <a href="%OKAPI:methodargref:services/apisrv/installation%">services/apisrv/installation</a>
@@ -89,6 +90,27 @@
         The names refer to the waypoints as they were before this call; the
         names of the remaining waypoints may change afterwards. An unknown name
         is refused and nothing is changed.</p>
+    </opt>
+    <opt name='publish'>
+        <p>For a geocache that is not published yet (status <b>Unpublished</b>):
+        when it is published, with the choices and date rules of
+        <a href="%OKAPI:methodargref:services/caches/create#publish%">services/caches/create</a>:</p>
+        <ul>
+            <li><b>now</b> - published at once, as <b>Available</b>; the users
+            watching the area are notified, as on the website;</li>
+            <li><b>later</b> - published by the website at <b>activate_on</b>, <b>activate_hour</b>;</li>
+            <li><b>notnow</b> - stays unpublished; a time set before with <b>later</b> is removed.</li>
+        </ul>
+        <p>The other changes of the same call are made first, so the geocache is
+        published with its new listing. For a geocache that is already published,
+        <b>now</b> changes nothing and the other choices are refused.</p>
+    </opt>
+    <opt name='activate_on'>
+        <p>With <b>publish</b>=<b>later</b> (and then mandatory): the day of
+        publication, like '2026-11-01'.</p>
+    </opt>
+    <opt name='activate_hour' default='0'>
+        <p>With <b>publish</b>=<b>later</b>: the full hour of publication, 0 to 23.</p>
     </opt>
     <common-format-params/>
     <returns>

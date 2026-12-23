@@ -75,11 +75,13 @@
             <li><b>later</b> - published by the website at <b>activate_on</b>,
             <b>activate_hour</b>;</li>
             <li><b>notnow</b> - not published; the owner finishes the listing and
-            publishes it later on the website.</li>
+            publishes it later, on the website or with the <b>publish</b> parameter of
+            <a href="%OKAPI:methodref:services/caches/update%">services/caches/update</a>.</li>
         </ul>
         <p>Every cache type can be sent with any of these choices. An unpublished
         geocache is visible through OKAPI only to its owner (status
-        <b>Unpublished</b>), who can still change it with services/caches/update.</p>
+        <b>Unpublished</b>), who can still change it with
+        <a href="%OKAPI:methodref:services/caches/update%">services/caches/update</a>.</p>
     </opt>
     <opt name='activate_on'>
         <p>With <b>publish</b>=<b>later</b> (and then mandatory): the day of
