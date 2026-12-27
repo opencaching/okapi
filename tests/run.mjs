@@ -347,12 +347,13 @@ if (write) {
     assert(!c.description.includes('<b>'), `plain-text description not escaped: ${c.description}`);
     assert(c.hint2 === 'under the <stone>', `hint2 is ${JSON.stringify(c.hint2)}`);
     assert(c.alt_wpts.map(x => x.type).join() === 'parking,poi,stage,final', `alt_wpts are ${c.alt_wpts.map(x => x.type)}`);
-    // Refused as on the website; none of these creates a cache.
+    // Refused as on the website; none of these creates a cache. day() is a UTC date: only
+    // from day(2) on it is in the future for a server in any time zone.
     const day = n => new Date(Date.now() + n * 86400e3).toISOString().slice(0, 10);
     for (const [what, extra] of [
       ['difficulty 1.3', { difficulty: '1.3' }],
       ['same coordinates as an active cache', {}],
-      ['hidden after publishing', { date_hidden: day(1), latitude: '52.4' }],
+      ['hidden after publishing', { date_hidden: day(2), latitude: '52.4' }],
       ['an unknown cache type', { cache_type: 'Bonus', latitude: '52.4' }],
       ['an unknown waypoint type', { latitude: '52.4', alt_wpts: JSON.stringify([{ location: '52.4|9.5', type: 'treasure' }]) }],
       ['publish=later without a date', { publish: 'later', latitude: '52.4' }],
@@ -450,14 +451,15 @@ if (write) {
       const r = await publish(extra);
       assert(r.status === 400, `${what}: HTTP ${r.status}, expected 400`);
     }
-    // the website's date rule: a cache hidden tomorrow can't be published today
+    // the website's date rule: a cache hidden in the future can't be published now
+    // (day(2): day() is a UTC date, the server may be a day ahead)
     const future = await post('services/caches/create', {
-      cache_name: `okapi-test ${stamp} hidden tomorrow`, cache_type: 'Traditional',
-      latitude: lat, longitude: (Number(lon) + 0.006).toFixed(6), date_hidden: day(1),
+      cache_name: `okapi-test ${stamp} hidden in the future`, cache_type: 'Traditional',
+      latitude: lat, longitude: (Number(lon) + 0.006).toFixed(6), date_hidden: day(2),
       difficulty: '1', terrain: '1', size2: 'small', country: 'DE', publish: 'notnow',
-    }, 'caches/create hidden tomorrow');
+    }, 'caches/create hidden in the future');
     const early = await publish({}, future.cache_code);
-    assert(early.status === 400 && /hidden before publish/.test(early.text), `hidden tomorrow, published now: HTTP ${early.status}`);
+    assert(early.status === 400 && /hidden before publish/.test(early.text), `hidden in the future, published now: HTTP ${early.status}`);
     // now, together with a listing change: available to everyone
     const now = okJson(await publish({ hint2: 'published with this hint' }), 'caches/update publish=now');
     assert(now.changed.join() === 'hint2,publish', `now: ${JSON.stringify(now)}`);
@@ -475,7 +477,7 @@ if (write) {
     const arch = okJson(await api.request('services/caches/archive', { cache_code: code, comment: '' },
       { auth: 'hmac', method: 'POST' }), 'caches/archive');
     assert(arch.success, `archive: ${JSON.stringify(arch)}`);
-    return `${code}: later (twice: no change), notnow, now with a hint (Available to everyone), now again (no change), archived; refused: 2 bad parameters, hidden tomorrow (${future.cache_code}), notnow when published`;
+    return `${code}: later (twice: no change), notnow, now with a hint (Available to everyone), now again (no change), archived; refused: 2 bad parameters, hidden in the future (${future.cache_code}), notnow when published`;
   });
 
   await check('write: caches/update', async () => {
