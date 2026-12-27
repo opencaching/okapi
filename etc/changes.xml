@@ -23,6 +23,63 @@
 
     -->
     <changes>
+        <change commit="01df758d" version="2066" time="2026-12-28T00:12:28+0100" type="enhancement">
+            Geocache lists (OCDE), interface changed (not compatible with the one of
+            2026-11-30): parameters <i>name</i>, <i>description</i> with
+            <i>description_format</i>, <i>status</i> (<i>private</i>, <i>public</i>,
+            <i>public_on_caches</i>) and <i>password</i>; ISO 8601 dates;
+            <a href="services/lists/edit.html">services/lists/edit</a> replaces
+            <i>update</i>, <a href="services/lists/mark.html">services/lists/mark</a>
+            watches a list,
+            <a href="services/lists/query.html">services/lists/query</a> requires
+            <i>owner_uuid</i>. The caches of a list come from the new <i>list_ids</i>
+            filter of the <a href="services/caches/search/all.html">search methods</a>
+            (<i>get_caches</i> is gone).
+            <a href="services/lists/add_caches.html">services/lists/add_caches</a> and
+            <a href="services/lists/remove_caches.html">services/lists/remove_caches</a>
+            report the caches that were not added or removed, with the reason.
+        </change>
+        <change commit="7f756cc3" version="2065" time="2026-12-28T00:12:17+0100" type="enhancement">
+            Accounts from an app (OCDE, where the site turns it on, for applications the
+            site's admins allowed):
+            <a href="services/users/register.html">services/users/register</a>,
+            <a href="services/users/activate.html">services/users/activate</a>,
+            <a href="services/users/resend_activation.html">services/users/resend_activation</a>
+            and <a href="services/users/delete.html">services/users/delete</a> create and
+            delete an account by the website's rules.
+            <a href="services/apisrv/installation.html">services/apisrv/installation</a>
+            reports <i>has_registration</i>, <i>terms_url</i>, <i>privacy_url</i> and
+            <i>data_license_url</i>. Site admins: new setting <i>OCDE_REGISTRATION</i>
+            (off by default).
+        </change>
+        <change commit="97cc29d7" version="2064" time="2026-12-23T17:12:34+0100" type="enhancement">
+            <a href="services/caches/update.html">services/caches/update</a> publishes a
+            geocache created unpublished: <i>publish</i>, <i>activate_on</i> and
+            <i>activate_hour</i>, as in
+            <a href="services/caches/create.html">services/caches/create</a>.
+        </change>
+        <change commit="4adc3a0e" version="2063" time="2026-12-23T14:12:31+0100" type="enhancement">
+            <a href="services/caches/create.html">services/caches/create</a>: with the
+            optional <i>client_id</i> a repeated request (e.g. after a lost answer)
+            returns the geocache created first instead of creating a second one.
+        </change>
+        <change commit="62ab7e33" version="2062" time="2026-12-23T13:12:50+0100" type="bugfix">
+            <a href="services/draftlogs/upload_fieldnotes.html">services/draftlogs/upload_fieldnotes</a>
+            shortens a text only as far as the installation's database requires, no
+            longer always to 255 characters.
+        </change>
+        <change commit="c57a3d54" version="2061" time="2026-12-14T10:12:05+0100" type="docs">
+            <a href="services/caches/save_personal_notes.html">services/caches/save_personal_notes</a>:
+            the documentation says how an appended text is joined to the current note.
+        </change>
+        <change commit="c932503a" version="2060" time="2026-12-14T10:12:00+0100" type="bugfix">
+            <a href="services/caches/search/all.html">Search methods</a>: a <i>%</i> in
+            <i>name</i> matches only itself (it worked as a wildcard).
+        </change>
+        <change commit="a31629fc" version="2059" time="2026-12-14T09:12:56+0100" type="bugfix">
+            Site admins: OKAPI follows PHP's <i>error_reporting</i> again. Since PHP 8,
+            warnings silenced with <i>@</i> were thrown as errors.
+        </change>
         <change commit="da7e2951" version="2053" time="2026-12-14T08:12:41+0100" type="enhancement">
             Owners manage their caches from an app:
             <a href="services/caches/create.html">services/caches/create</a> and
@@ -57,9 +114,9 @@
             Geocache lists (OCDE): the new methods
             <a href="services/lists/query.html">services/lists/query</a>,
             <a href="services/lists/create.html">services/lists/create</a>,
-            <a href="services/lists/update.html">services/lists/update</a>,
+            services/lists/update,
             <a href="services/lists/delete.html">services/lists/delete</a>,
-            <a href="services/lists/get_caches.html">services/lists/get_caches</a>,
+            services/lists/get_caches,
             <a href="services/lists/add_caches.html">services/lists/add_caches</a> and
             <a href="services/lists/remove_caches.html">services/lists/remove_caches</a>
             manage the user's cache lists by the website's rules.
