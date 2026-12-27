@@ -1,0 +1,24 @@
+<xml>
+    <brief>Watch or unwatch a cache list</brief>
+    <infotags>ocde-specific</infotags>
+    <issue-id>627</issue-id>
+    <desc>
+        <p>Marks one of the user's lists as watched or not watched: the user gets the website's
+        notifications when caches on a watched list get new logs. Currently only the user's own lists
+        can be marked; watching other users' public lists may follow.</p>
+    </desc>
+    <req name='list_id'>
+        <p>The id of one of the user's lists, as returned by
+        <a href='%OKAPI:methodref:services/lists/query%'>services/lists/query</a>. Another user's list,
+        or one that no longer exists (e.g. deleted on the website), gives HTTP 400.</p>
+    </req>
+    <opt name='watched' default='unchanged'>
+        <p>Mark (or unmark) the list as watched. This should be <b>true</b>,
+        <b>false</b> or <b>unchanged</b>. The current state is the <b>is_watched</b> field of
+        <a href='%OKAPI:methodref:services/lists/query%'>services/lists/query</a>.</p>
+    </opt>
+    <common-format-params/>
+    <returns>
+        <p>A dictionary with <b>success</b> = true. Invalid parameters give HTTP 400.</p>
+    </returns>
+</xml>

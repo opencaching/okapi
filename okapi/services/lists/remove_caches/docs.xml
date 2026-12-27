@@ -3,7 +3,7 @@
     <infotags>ocde-specific</infotags>
     <issue-id>627</issue-id>
     <desc>
-        <p>Takes caches off one of the user's lists. Codes that are not on the list are skipped, so sending the same request twice is harmless.</p>
+        <p>Takes caches off one of the user's lists, also caches that OKAPI no longer shows (e.g. locked since they were added). Codes that are not on the list are skipped and reported in <b>not_removed</b>, so sending the same request twice is harmless.</p>
     </desc>
     <req name='list_id'>
         <p>The id of one of the user's lists, as returned by
@@ -15,6 +15,18 @@
     </req>
     <common-format-params/>
     <returns>
-        <p>A dictionary with <b>removed_count</b>, the number of caches removed.</p>
+        <p>A dictionary:</p>
+        <ul>
+            <li><b>removed_count</b> - the number of caches removed,</li>
+            <li><b>not_removed</b> - a list of dictionaries, one per code that was not removed, with its
+            <b>cache_code</b> and the <b>reason</b>:
+            <ul>
+                <li><b>not_found</b> - no cache with this code, or one that OKAPI doesn't show to
+                the user and that is not on the list,</li>
+                <li><b>not_on_list</b> - the cache is not on the list.</li>
+            </ul>
+            More reasons may be added in the future, so be prepared for unknown ones. Codes given
+            twice in one request count once.</li>
+        </ul>
     </returns>
 </xml>
