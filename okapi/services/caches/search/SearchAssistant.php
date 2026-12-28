@@ -654,10 +654,12 @@ class SearchAssistant
         # list_ids
         #
 
-        if ($tmp = $this->request->get_parameter('list_ids'))
+        $tmp = $this->request->get_parameter('list_ids');
+        if ($tmp !== null)
         {
             # Caches on the given cache lists: the user's own lists and public lists of others.
-            # Other ids are ignored (like those of inactive geopaths).
+            # Other ids are ignored (like those of inactive geopaths), so 0 or an empty value
+            # gives an empty result, not all caches.
 
             $list_ids = array_filter(array_map('trim', explode('|', $tmp)), 'strlen');
             foreach ($list_ids as $id) {

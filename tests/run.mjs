@@ -129,6 +129,16 @@ await check('level 1: caches/search/all', async () => {
   return `${j.results.length} codes, using ${ctx.cacheCode}`;
 });
 
+// On every site: also where there are no lists (has_lists false), list_ids gives an empty result.
+await check('level 1: search list_ids=0 and empty give an empty result', async () => {
+  needKey();
+  for (const v of ['0', '']) {
+    const j = okJson(await api.request('services/caches/search/all', { list_ids: v }), `search/all list_ids=${v}`);
+    assert(j.results.length === 0, `list_ids=${JSON.stringify(v)}: ${JSON.stringify(j)}`);
+  }
+  return 'empty, empty';
+});
+
 await check('level 1: caches/geocache', async () => {
   needKey();
   if (!ctx.cacheCode) skip('no cache code');
