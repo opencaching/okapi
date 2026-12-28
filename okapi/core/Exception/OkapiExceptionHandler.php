@@ -83,6 +83,7 @@ class OkapiExceptionHandler
             print "Contact the developers if you think you can help!";
 
             error_log($e->getMessage());
+            ErrorFile::write($e);
 
             $exception_info = self::get_exception_info($e);
 
