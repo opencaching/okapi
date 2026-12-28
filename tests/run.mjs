@@ -605,6 +605,47 @@ if (write) {
     return 'name rules as success=false, 400s, status words, plaintext/html description, mark, owner_uuid, ISO dates, owner/url, search list_ids, not_added/not_removed, delete';
   });
 
+  // A user's own list can be paged to its end; for everyone else a public list ends at 500 like any search.
+  await check('write: a list of more than 500 caches, paged through the search', async () => {
+    if (!ctx.installation?.has_lists) skip('installation has no has_lists');
+    const status = 'Available|Temporarily unavailable|Archived';
+    const search = (params, auth) => api.request('services/caches/search/all', { status, ...params }, { auth });
+    const codes = new Set();
+    for (const order_by of ['code', '-code'])
+      for (const c of okJson(await search({ order_by, limit: '500' }, 'hmac'), 'search/all').results) codes.add(c);
+    if (codes.size <= 500) skip(`only ${codes.size} caches here, more than 500 needed`);
+    const created = await post('services/lists/create', { name: `okapi-test long ${stamp}`, status: 'public' }, 'lists/create');
+    const list_ids = String(created.list.id);
+    try {
+      const all = [...codes].slice(0, 700);
+      for (let i = 0; i < all.length; i += 500) {
+        const r = await post('services/lists/add_caches', { list_id: list_ids, cache_codes: all.slice(i, i + 500).join('|') }, 'add_caches');
+        assert(r.not_added.length === 0, `not added: ${JSON.stringify(r.not_added.slice(0, 3))}`);
+      }
+      const want = [...all].sort().join();
+      // 'name' has equal values, so its pages need a second order; no order_by at all is the most common request
+      for (const [params, limit] of [[{}, 500], [{}, 150], [{ order_by: 'name' }, 150]]) {
+        const got = [];
+        for (let more = true; more;) {
+          const page = okJson(await search({ list_ids, limit: String(limit), offset: String(got.length), ...params }, 'hmac'), `offset ${got.length}`);
+          assert(page.results.length === limit || !page.more, `offset ${got.length}: ${page.results.length} results, more=${page.more}`);
+          got.push(...page.results);
+          more = page.more && page.results.length > 0;
+        }
+        assert([...got].sort().join() === want, `limit ${limit} ${JSON.stringify(params)}: ${got.length} codes, ${new Set(got).size} different, expected ${all.length}`);
+      }
+      const tooMany = await search({ list_ids, limit: '501' }, 'hmac');
+      assert(tooMany.status === 400, `limit=501: HTTP ${tooMany.status}, expected 400`);
+      const first = okJson(await search({ list_ids, limit: '500' }, 'key'), 'public list without a token');
+      assert(first.results.length === 500 && first.more === true, `public list without a token: ${first.results.length}, more=${first.more}`);
+      const beyond = await search({ list_ids, limit: '100', offset: '500' }, 'key');
+      assert(beyond.status === 400, `public list without a token, offset 500: HTTP ${beyond.status}, expected 400`);
+      return `${all.length} caches in pages of 500 and 150, none twice, none missing; without a token the end is 500`;
+    } finally {
+      await post('services/lists/delete', { list_id: list_ids }, 'lists/delete');
+    }
+  });
+
   // longer than the 255 characters field_note.text had on older opencaching.de installations
   const LONG_NOTE = 'Lange Notiz aus dem Feld.\n' + 'Viel Text, der nicht verloren gehen darf. '.repeat(14);
 
