@@ -552,6 +552,7 @@ if (write) {
       await post('services/lists/edit', { list_id: list.id, status: 'private' }, 'edit (back to private)');
       // invalid requests: HTTP 400
       for (const [params, why] of [
+        [{}, 'no name parameter'],
         [{ name: `${name} n`, status: '2' }, 'status 2 (words only)'],
         [{ name: `${name} n`, description: 'x' }, 'description without description_format'],
         [{ name: `${name} n`, status: 'public', password: 'abc123' }, 'password on a public list'],
