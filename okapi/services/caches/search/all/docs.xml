@@ -281,7 +281,10 @@
 
         <p>If you want all caches of a list, then please note the default value of the
         <b>status</b> parameter: you may want to include Temporarily unavailable and Archived
-        caches. Like any search, the result has a <b>limit</b>; use <b>offset</b> for more.</p>
+        caches. Like any search, the result has a <b>limit</b>; use <b>offset</b> for more. If all
+        given lists are the user's own, <b>offset</b> has no maximum, so you can get all of their
+        caches. If public lists of others are among them, the sum of offset and limit cannot
+        exceed 500.</p>
 
         <p>Only some Opencaching sites have cache lists (see <b>has_lists</b> in
         <a href='%OKAPI:methodref:services/apisrv/installation%'>services/apisrv/installation</a>).
@@ -305,7 +308,8 @@
     <opt name='offset' default='0'>
         <p>An offset, the amount of items to skip at the beginning of the result. Combined with limit
         allows pagination of the result set. Please note, that the sum of offset and limit still cannot
-        exceed 500. You MAY NOT use this method to list all the caches, it is for searching only.
+        exceed 500 (except for the user's own cache lists, see <b>list_ids</b>). You MAY NOT use
+        this method to list all the caches, it is for searching only.
         Have a peek at the <b>replicate</b> module if you need all the caches.</p>
     </opt>
     <opt name='order_by'>

@@ -61,7 +61,8 @@ It works on its own test cache, so it touches no one else's data:
 4. `caches/save_personal_notes`: set, read back, clear
 5. `lists/*`: create, edit, mark, add the cache, find it with the search filter
    `list_ids`, remove, delete the list
-   (only when `has_lists` is set)
+   (only when `has_lists` is set); a temporary list of up to 700 caches, paged to its end
+   (only with more than 500 caches on the site)
 6. `draftlogs/upload_fieldnotes` with one hybrid file (UTF-16LE, GC log type names,
    records of other platforms), then `draftlogs/query` and `draftlogs/delete`
    (only when `has_draft_logs` is set)

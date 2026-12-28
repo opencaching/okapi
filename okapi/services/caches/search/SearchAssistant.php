@@ -39,6 +39,11 @@ class SearchAssistant
     private $search_params;
 
     /**
+     * True if the search is limited to cache lists of the user (list_ids): it has no maximum offset then.
+     */
+    private $own_lists_only = false;
+
+    /**
      * This function returns a dictionary of the following structure:
      *
      *  - "where_conds" - list of additional WHERE conditions to be ANDed
@@ -674,6 +679,19 @@ class SearchAssistant
                             ".($user_id !== null ? "or cl.user_id = '".Db::escape_string($user_id)."'" : "")."
                         )
                 )";
+
+                # A user's own lists return only what the user put on them, so such a search can be
+                # paged to its end. Public lists of others stay below the general maximum.
+
+                $this->own_lists_only = $user_id !== null && !Db::select_value("
+                    select 1
+                    from cache_lists
+                    where
+                        id in ('".implode("','", array_map('\okapi\core\Db::escape_string', $list_ids))."')
+                        and is_public >= 2
+                        and user_id != '".Db::escape_string($user_id)."'
+                    limit 1
+                ");
             } else {
                 $where_conds[] = "0=1";
             }
@@ -723,12 +741,13 @@ class SearchAssistant
         if ($offset == null) $offset = "0";
         if (!is_numeric($offset))
             throw new InvalidParam('offset', "'$offset'");
-        if (($offset + $limit > 500) && (!$this->request->skip_limits))
+        $any_offset = $this->request->skip_limits || $this->own_lists_only;
+        if (($offset + $limit > 500) && (!$any_offset))
             throw new BadRequest("The sum of offset and limit may not exceed 500.");
-        if ($offset < 0 || (($offset > 499) && (!$this->request->skip_limits)))
+        if ($offset < 0 || (($offset > 499) && (!$any_offset)))
             throw new InvalidParam(
                 'offset',
-                $this->request->skip_limits
+                $any_offset
                     ? "Cannot be lower than 0."
                     : "Has to be between 0 and 499."
             );
@@ -881,6 +900,12 @@ class SearchAssistant
             $this->search_params['where_conds']
         );
 
+        # Pages of a list must not overlap or leave a gap, so their order has to be unambiguous.
+
+        $order_by = $this->search_params['order_by'];
+        if ($this->own_lists_only)
+            $order_by[] = 'caches.wp_oc';
+
         # We need to pull limit+1 items, in order to properly determine the
         # value of "more" variable.
 
@@ -889,7 +914,7 @@ class SearchAssistant
             from ".implode(", ", $tables)." ".
             implode(" ", $this->search_params['extra_joins'])."
             where ".implode(" and ", $where_conds)."
-            ".((count($this->search_params['order_by']) > 0) ? "order by ".implode(", ", $this->search_params['order_by']) : "")."
+            ".((count($order_by) > 0) ? "order by ".implode(", ", $order_by) : "")."
             limit ".($this->search_params['offset']).", ".($this->search_params['limit'] + 1).";
         ");
 
