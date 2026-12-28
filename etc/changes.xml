@@ -39,6 +39,19 @@
             <a href="services/lists/remove_caches.html">services/lists/remove_caches</a>
             report the caches that were not added or removed, with the reason.
         </change>
+        <change commit="7f756cc3" version="2065" time="2026-12-28T00:12:17+0100" type="enhancement">
+            Accounts from an app (OCDE, where the site turns it on, for applications the
+            site's admins allowed):
+            <a href="services/users/register.html">services/users/register</a>,
+            <a href="services/users/activate.html">services/users/activate</a>,
+            <a href="services/users/resend_activation.html">services/users/resend_activation</a>
+            and <a href="services/users/delete.html">services/users/delete</a> create and
+            delete an account by the website's rules.
+            <a href="services/apisrv/installation.html">services/apisrv/installation</a>
+            reports <i>has_registration</i>, <i>terms_url</i>, <i>privacy_url</i> and
+            <i>data_license_url</i>. Site admins: new setting <i>OCDE_REGISTRATION</i>
+            (off by default).
+        </change>
         <change commit="97cc29d7" version="2064" time="2026-12-23T17:12:34+0100" type="enhancement">
             <a href="services/caches/update.html">services/caches/update</a> publishes a
             geocache created unpublished: <i>publish</i>, <i>activate_on</i> and
