@@ -36,21 +36,28 @@ class WebService
             throw new BadRequest('Nothing to change: give at least one of name, description, status, password.');
 
         // Invalid requests: HTTP 400.
-        $status = ListsCommon::parse_status(($status === null) ? $current['status'] : $status);
+        $current_status = ListsCommon::parse_status($current['status']);
+        $status = ($status === null) ? $current_status : ListsCommon::parse_status($status);
         $name = ($name === null) ? $current['name'] : trim($name);
         if ($description !== null)
             $description = ListsCommon::description_to_store($description, $request->get_parameter('description_format'));
         if ($password !== null && $password !== '' && $status != 0)
             throw new InvalidParam('password', 'Only private lists have a password.');
 
-        // What the user can fix: success false, with a message per parameter, nothing saved.
-        // The name is also checked when only the status changes: a public list needs a longer name.
+        # What the user can fix: success false, with a message per parameter, nothing saved.
+        # The name is checked when it changes, and when a private list becomes public (a public
+        # list needs a longer name). An unchanged name is not checked again otherwise: the
+        # website may have accepted it, and it counts the length differently.
+
+        $check_name = ($name !== $current['name'] || ($current_status == 0 && $status != 0));
         $langpref = $request->get_parameter('langpref');
         Okapi::gettext_domain_init(explode('|', $langpref ? $langpref : 'en'));
         try {
             $messages = array();
-            $problem = ListsCommon::name_problem($name, $status, $user_id, $list_id);
-            if ($problem !== null) $messages['name'] = $problem;
+            if ($check_name) {
+                $problem = ListsCommon::name_problem($name, $status, $user_id, $list_id);
+                if ($problem !== null) $messages['name'] = $problem;
+            }
             if ($password !== null) {
                 $problem = ListsCommon::password_problem($password);
                 if ($problem !== null) $messages['password'] = $problem;

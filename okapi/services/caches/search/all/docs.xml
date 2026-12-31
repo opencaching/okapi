@@ -277,7 +277,8 @@
         <a href='%OKAPI:methodref:services/lists/query%'>services/lists/query</a>), at most 500.
         If given, then only the caches which are on at least one of these lists will be included.
         The user's own lists (this needs an Access Token) and public lists count; IDs of other
-        lists and of lists that don't exist are ignored.</p>
+        lists and of lists that don't exist are ignored. So 0 or an empty value gives an empty
+        result.</p>
 
         <p>If you want all caches of a list, then please note the default value of the
         <b>status</b> parameter: you may want to include Temporarily unavailable and Archived

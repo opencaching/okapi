@@ -5,6 +5,7 @@ namespace okapi\services\lists\create;
 use Exception;
 use okapi\core\Db;
 use okapi\core\Exception\InvalidParam;
+use okapi\core\Exception\ParamMissing;
 use okapi\core\Okapi;
 use okapi\core\Request\OkapiRequest;
 use okapi\services\lists\ListsCommon;
@@ -26,7 +27,10 @@ class WebService
         // Invalid requests: HTTP 400.
         $status = $request->get_parameter('status');
         $status = ($status === null) ? 0 : ListsCommon::parse_status($status);
-        $name = trim((string)$request->get_parameter('name'));
+        $name = $request->get_parameter('name');
+        if ($name === null)
+            throw new ParamMissing('name');
+        $name = trim($name);
         $description = $request->get_parameter('description');
         $description = ($description === null) ? '' : ListsCommon::description_to_store($description, $request->get_parameter('description_format'));
         // The website keeps a password only for private lists (it lets others open the list).

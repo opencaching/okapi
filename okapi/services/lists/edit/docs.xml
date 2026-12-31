@@ -18,8 +18,9 @@
     </req>
     <opt name='name'>
         <p>The list's name, at most 80 characters, unique among the user's lists (as on the website).
-        A public list (status public or public_on_caches) needs a name of at least 10 characters;
-        this is also checked when only the status changes.</p>
+        A public list (status public or public_on_caches) needs a name of at least 10 characters.
+        The name is checked when it changes, and when a private list becomes public; the name the
+        list already has is not checked again otherwise.</p>
     </opt>
     <opt name='description'>
         <p>The new description, in the format given by <b>description_format</b>; an empty value
