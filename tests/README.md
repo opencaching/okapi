@@ -15,6 +15,16 @@ cp config.example.js config.js
 consumer key from the installation's `okapi/signup.html` and an access token for your
 test user.
 
+## XML files
+
+```bash
+php tests/xml.php                         # from the repository root
+```
+
+Checks that every XML file below `okapi/` and `etc/` (method docs, attribute definitions,
+changelog, ...) is well-formed, and prints file and line of each mistake. It needs only PHP
+with the DOM extension: no installation, no `config.js`. Run it after every change to an XML file.
+
 ## Read-only level
 
 ```bash
