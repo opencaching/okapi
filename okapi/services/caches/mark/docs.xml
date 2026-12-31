@@ -5,6 +5,9 @@
         <p>This method allows your users to mark the geocache as <b>watched</b> or
         <b>ignored</b>.
         Read the docs on separate parameters for details.</p>
+        <p>Removing a mark also works for a cache which is not accessible via OKAPI,
+        e.g. a blocked one, if the user has marked it and the same call doesn't
+        add the other mark.</p>
     </desc>
     <req name='cache_code'>
         <p>Code of the geocache.</p>
