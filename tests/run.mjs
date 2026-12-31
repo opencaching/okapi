@@ -84,10 +84,15 @@ await check('installation: basic fields', async () => {
   dumps.push(['services/apisrv/installation', j]);
   assert(typeof j.site_name === 'string', 'site_name missing');
   assert(typeof j.okapi_base_url === 'string', 'okapi_base_url missing');
+  // Installations older than okapi_release don't return it.
+  if ('okapi_release' in j) {
+    assert(/^okapi-\d{4}-\d\d-\d\d(-\d+)?$/.test(j.okapi_release), `okapi_release is '${j.okapi_release}'`);
+    assert(Number.isInteger(j.okapi_version_number), `okapi_version_number is '${j.okapi_version_number}'`);
+  }
   // A release reports a number; dev setups may report a string such as "1.0.0", or nothing
   // when OKAPI runs from a plain source checkout. Check the deployed version with --expect-revision.
   const flags = Object.entries(j).filter(([k]) => k.startsWith('has_')).map(([k, v]) => `${k}=${v}`).join(' ');
-  return `${j.site_name}, revision ${j.okapi_git_revision ?? j.okapi_revision ?? '(none)'}; ${flags}`;
+  return `${j.site_name}, ${j.okapi_release ?? 'no release name'}, revision ${j.okapi_git_revision ?? j.okapi_revision ?? '(none)'}; ${flags}`;
 });
 
 await check('installation: expected revision', async () => {

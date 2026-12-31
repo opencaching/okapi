@@ -125,6 +125,11 @@ merge day, with notes saying:
 Release tags are named `okapi-YYYY-MM-DD`. Composer does not read them as
 version numbers, so they don't change what Composer installs.
 
+The last commit before a release writes its name and version number into
+`okapi/release.php` (number: `git rev-list --count` of the release commit + 318).
+The file is part of the code, so every site reports the right release without
+editing anything. To look it up on a server, open that file.
+
 Sites install a release, not whatever `master` is on the day they update:
 
   * **Composer (OCDE):** require the release commit exactly,
@@ -137,8 +142,8 @@ Sites install a release, not whatever `master` is on the day they update:
   * **Copy in the site's repository (OCPL):** take the files of the release
     commit and record that commit with them.
 
-Afterwards, `services/apisrv/installation` reports the release commit in
-`okapi_git_revision`.
+Afterwards, `services/apisrv/installation` reports the release in
+`okapi_release` and its commit in `okapi_git_revision`.
 
 
 ## Installation / Update Instructions ##

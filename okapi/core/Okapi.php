@@ -29,12 +29,13 @@ class Okapi
     private static $okapi_vars = null;
 
     /**
-     * The OKAPI version number, or null if it is not known.
+     * The OKAPI version number.
      *
      * Automatically deployed packages have it built in. Otherwise it comes
      * from VERSION_FILE, but only while that file describes the code which is
      * actually installed (see getGitRevision): a version file left over from
-     * an older OKAPI must not be taken for the current version.
+     * an older OKAPI must not be taken for the current version. If neither
+     * is the case, it is the number of the release (see getReleaseName).
      */
     public static function getVersionNumber()
     {
@@ -53,6 +54,17 @@ class Okapi
     {
         self::load_version();
         return self::$git_revision;
+    }
+
+    /**
+     * The name of the OKAPI release the installed code belongs to, e.g.
+     * "okapi-2026-12-28-4". Part of the code itself (okapi/release.php), so it
+     * does not depend on how OKAPI was installed.
+     */
+    public static function getReleaseName()
+    {
+        $release = include __DIR__.'/../release.php';
+        return $release['name'];
     }
 
     private static $version_loaded = false;
@@ -82,6 +94,10 @@ class Okapi
         } elseif (is_array($meta)) {
             self::$git_revision = $meta['git_revision'];
             self::$version_number = $meta['version_number'];
+        }
+        if (!self::$version_number) {
+            $release = include __DIR__.'/../release.php';
+            self::$version_number = $release['version_number'];
         }
     }
 

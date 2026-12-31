@@ -38,9 +38,22 @@
                 <b>site_name</b> - international name of the Opencaching site,
             </li>
             <li>
+                <p><b>okapi_release</b> - string, the name of the
+                <a href="https://github.com/opencaching/okapi/releases">OKAPI release</a>
+                installed on this Opencaching site, e.g. "okapi-2026-12-28-4".
+                A site which runs a newer development version reports the last
+                release contained in it. Older OKAPI installations do not return
+                this field.</p>
+
+                <p>It tells people what is installed. If your application needs to
+                know what this site supports, use the fields below and
+                <a href="%OKAPI:methodref:services/apiref/method_index%">services/apiref/method_index</a>.</p>
+            </li>
+            <li>
                 <p><b>okapi_version_number</b> - integer; the version number of
                 the OKAPI instance installed on this Opencaching site, <b>or
-                null</b>, if the version number could not be determined.</p>
+                null</b>, if the version number could not be determined (older
+                OKAPI installations only).</p>
 
                 <p>The version number will be incremented with each new
                 revision of OKAPI (that is, after every commit to OKAPI
@@ -62,7 +75,7 @@
                 <i>after</i> OKAPI has been migrated to Git.)</p>
             </li>
             <li>
-                <b>git_revision</b> - string, the Git revision of the OKAPI
+                <b>okapi_git_revision</b> - string, the Git revision of the OKAPI
                 project installed on this Opencaching site, <b>or null</b>,
                 when it could not be determined.
             </li>
