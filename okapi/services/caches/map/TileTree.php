@@ -2,7 +2,6 @@
 
 namespace okapi\services\caches\map;
 
-use Exception;
 use okapi\core\Consumer\OkapiInternalConsumer;
 use okapi\core\Db;
 use okapi\core\Okapi;
@@ -271,17 +270,19 @@ class TileTree
      * Convert OKAPI's cache object to a short database row to be inserted
      * into okapi_tile_caches table. Returns the list of the following attributes:
      * cache_id, z21x, z21y, status, type, rating, flags, name_crc
-     * (rating may be null!).
+     * (rating may be null!). Returns false for caches which cannot be shown
+     * on the map (the ones near the poles).
      */
     public static function generate_short_row($cache)
     {
         list($lat, $lon) = explode("|", $cache['location']);
-        try {
-            list($z21x, $z21y) = self::latlon_to_z21xy($lat, $lon);
-        } catch (Exception $e) {
-            /* E.g. division by zero, if the cache is placed at the north pole. */
+
+        # Near the poles the projection breaks: it divides by zero at 90
+        # and gives INF at -90. We will ignore such caches.
+
+        if (abs(floatval($lat)) >= 89.99)
             return false;
-        }
+        list($z21x, $z21y) = self::latlon_to_z21xy($lat, $lon);
         $flags = 0;
         if (($cache['founds'] > 6) && (($cache['recommendations'] / $cache['founds']) > 0.3))
             $flags |= self::$FLAG_STAR;
