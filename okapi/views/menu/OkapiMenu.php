@@ -20,9 +20,9 @@ class OkapiMenu
     public static function get_menu_html($current_path = null)
     {
         $chunks = array();
-        if (Okapi::getVersionNumber())
-            $chunks[] = "<div class='revision'>ver. ".Okapi::getVersionNumber().
-                " (".substr(Okapi::getGitRevision(), 0, 7).")</div>";
+        $revision = Okapi::getGitRevision();
+        $chunks[] = "<div class='revision'>".Okapi::getReleaseName()."<br>ver. ".
+            Okapi::getVersionNumber().($revision ? " (".substr($revision, 0, 7).")" : "")."</div>";
         $chunks[] = "<div class='main'>";
         $chunks[] = self::link($current_path, "introduction.html", "Introduction");
         $chunks[] = self::link($current_path, "signup.html", "Sign up");

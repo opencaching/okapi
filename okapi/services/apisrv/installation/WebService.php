@@ -23,6 +23,7 @@ class WebService
         $result['okapi_base_url'] = Okapi::get_recommended_base_url();
         $result['okapi_base_urls'] = Okapi::get_allowed_base_urls();
         $result['site_name'] = Okapi::get_normalized_site_name();
+        $result['okapi_release'] = Okapi::getReleaseName();
         $result['okapi_version_number'] = Okapi::getVersionNumber();
         $result['okapi_revision'] = Okapi::getVersionNumber(); /* Important for backward-compatibility! */
         $result['okapi_git_revision'] = Okapi::getGitRevision();
